@@ -2,7 +2,7 @@
 
 ## Estado da entrega
 
-A interface e a API estão executáveis localmente. As telas usam registros persistidos do servidor. A configuração externa da 2PP ficou para o final por pedido do proprietário.
+A interface e a API estão executáveis localmente. As telas usam registros persistidos do servidor. Atualização 13/10/2026: contrato PIX 2PP implementado, credenciais validadas sem transação e segredos configurados na Vercel; 38 testes passaram em SQLite e PostgreSQL, incluindo 10 novos testes de integração de pagamentos. Backup/restauração PostgreSQL e gates de produção também passaram. O build passou. A revisão e o QR/copia e cola foram verificados no navegador em 390×844 com provedor simulado e banco em memória. Câmbio, tarifas e homologação de liquidação real continuam pendentes. Veja [2PP.md](2PP.md).
 
 | Área | Evidência / estado |
 |---|---|
@@ -14,7 +14,7 @@ A interface e a API estão executáveis localmente. As telas usam registros pers
 | Ativação | SC ativada pela interface; API devolveu ciclo ativo, prazo e crédito previsto; controle ficou desabilitado |
 | Mobile | Navegação inferior, painel preto azulado, visão de máquina e medidores de ciclo em 390×844 |
 | Binance | Cotações ao vivo recebidas na interface; pares KDA/ALPH indisponíveis na consulta observada |
-| 2PP | Provedor escolhido; contrato de integração e credenciais pendentes |
+| 2PP | Contrato implementado; segredos de produção configurados; novos pagamentos bloqueados até condições completas e homologação |
 | Telemetria/pool | Sem fonte operacional; nenhum número físico é fabricado |
 
 Esta tabela documenta observações específicas, sem extrapolar para homologação de produção, auditoria externa de segurança ou conformidade integral de acessibilidade.

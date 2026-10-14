@@ -20,6 +20,8 @@ import { activate, closeMarket, convert, deposit, openMarket, pauseCycle, proces
 import { BinanceQuotes } from './quotes.ts';
 import { DatabaseRateLimitStore } from './rate-limit-store.ts';
 import { TwoPPProvider } from './providers/two-pp.ts';
+import type { PaymentProvider } from './providers/two-pp.ts';
+import { Payments } from './payments.ts';
 import { closeDemoCareer } from './career.ts';
 import { careerPreview } from './career-preview.ts';
 import { registerCareerEvidenceRoutes } from './career-evidence-routes.ts';
@@ -33,7 +35,7 @@ const amountSchema=z.number().int().min(1).max(100_000_000);
 const keySchema=z.string().min(8).max(120).regex(/^[A-Za-z0-9_.:-]+$/);
 const totpSchema=z.string().regex(/^\d{6}$/).optional();
 interface AuthRequest extends Request { amngSession?:Row;amngUser?:Row; }
-interface AppOptions { db?:Database;quotes?:BinanceQuotes;sendReset?:(email:string,url:string)=>Promise<void>;serverless?:boolean; }
+interface AppOptions { db?:Database;quotes?:BinanceQuotes;paymentProvider?:PaymentProvider;sendReset?:(email:string,url:string)=>Promise<void>;serverless?:boolean; }
 export interface AppRuntime { app:express.Express;db:Database;close:()=>Promise<void>; }
 const currentUser=(request:Request)=>{
   const user=(request as AuthRequest).amngUser;
@@ -79,7 +81,8 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
     }
   });
   const quotes=options.quotes??new BinanceQuotes(config.binanceEnabled,config.binanceApiUrl,config.binanceStreamUrl);
-  const provider=new TwoPPProvider({apiUrl:config.twoPpApiUrl,apiKey:config.twoPpApiKey,webhookSecret:config.twoPpWebhookSecret});
+  const provider=options.paymentProvider??new TwoPPProvider({apiUrl:config.twoPpApiUrl,apiKey:config.twoPpApiKey,apiSecret:config.twoPpApiSecret,webhookSecret:config.twoPpWebhookSecret});
+  const payments=new Payments(db,config,provider);
   if(!options.serverless)quotes.start();
   const app=express();app.disable('x-powered-by');
   if(config.production&&(options.serverless||process.env.TRUST_PROXY==='1'))app.set('trust proxy',1);
@@ -87,8 +90,11 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
   app.use(cookieParser());
   const limiterStore=(bucket:string)=>options.serverless?new DatabaseRateLimitStore(db,bucket,config.sessionSecret):undefined;
   app.use('/api',rateLimit({windowMs:15*60*1000,limit:600,standardHeaders:'draft-8',legacyHeaders:false,store:limiterStore('api'),message:{error:'Muitas solicitações. Tente novamente em alguns minutos.',code:'RATE_LIMITED'}}));
-  // The API contract and signature scheme remain unknown. No webhook is accepted or credited.
-  app.post('/api/payments/2pp/webhook',express.raw({type:'application/json',limit:'64kb'}),(_req,res)=>res.status(503).json({error:'O contrato da API 2PP e a validação de assinatura aguardam configuração e homologação.',code:'PROVIDER_CONTRACT_PENDING'}));
+  app.post('/api/payments/2pp/webhook',express.raw({type:'application/json',limit:'64kb'}),route(async(req,res)=>{
+    const event=await provider.verifyWebhook(Buffer.isBuffer(req.body)?req.body:Buffer.alloc(0),{
+      'x-signature':req.header('X-Signature')||'','x-timestamp':req.header('X-Timestamp')||''});
+    res.json({received:true,...await payments.accept(event)});
+  }));
   app.use(express.json({limit:'64kb'}));
   app.use('/api',(req,res,next)=>{void (async()=>{
     const raw=typeof req.cookies[COOKIE]==='string'?req.cookies[COOKIE]:undefined;
@@ -118,7 +124,7 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
   });
   const authLimit=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false,store:limiterStore('auth'),message:{error:'Limite de tentativas atingido. Tente novamente mais tarde.',code:'AUTH_RATE_LIMITED'}});
   app.use(['/api/auth/login','/api/auth/register','/api/auth/reset-request','/api/auth/reset-confirm','/api/auth/demo'],authLimit);
-  app.use(['/api/orders','/api/wallets','/api/market/positions'],rateLimit({windowMs:60_000,limit:60,standardHeaders:'draft-8',legacyHeaders:false,store:limiterStore('commands'),message:{error:'Aguarde antes de repetir a operação.',code:'COMMAND_RATE_LIMITED'}}));
+  app.use(['/api/orders','/api/wallets','/api/market/positions','/api/payments'],rateLimit({windowMs:60_000,limit:60,standardHeaders:'draft-8',legacyHeaders:false,store:limiterStore('commands'),message:{error:'Aguarde antes de repetir a operação.',code:'COMMAND_RATE_LIMITED'}}));
 
   async function establish(req:Request,res:Response,user:Row|null){
     const bearer=token();const csrfToken=token();const lifetime=user?24*60*60*1000:30*60*1000;
@@ -138,9 +144,11 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
     if(user&&Number(user.is_demo)===1)await db.transaction(tx=>processDemo(tx,user!));
     const data=await bootstrap(db,user,String(currentSession(req).csrf_token));
     data.demoEnabled=config.demoEnabled;
+    if(data.mode==='account')data.rules=data.rules.map(rule=>['deposits','withdrawals'].includes(rule.id)?{
+      ...rule,enabled:payments.readiness().ready,status:payments.readiness().ready?'CONFIRMED':'PENDING',description:payments.readiness().reason}:rule);
     const quoteData=quotes.snapshot();
     data.dashboard={...data.dashboard,...quoteData} as BootstrapData['dashboard'];
-    data.integrations=data.integrations.map(integration=>integration.id==='payments'?{...integration,name:'2PP',description:provider.state==='CONTRACT_PENDING'?'Credenciais presentes. Contrato de API, assinatura e homologação ainda pendentes.':'Provedor 2PP selecionado. Configuração de credenciais e contrato de API reservados para a etapa final.'}:integration.id==='quotes'?{...integration,name:'Binance · Spot USDT',status:quoteData.quoteStatus==='CONNECTED'?'CONNECTED':quoteData.quoteStatus==='CONNECTING'?'NOT_CONFIGURED':'ERROR',description:'Cotações públicas em USDT; pares inexistentes ou dados vencidos ficam indisponíveis.',updatedAt:quoteData.quoteUpdatedAt}:integration);
+    data.integrations=data.integrations.map(integration=>integration.id==='payments'?{...integration,name:'2PP',description:payments.readiness().reason}:integration.id==='quotes'?{...integration,name:'Binance · Spot USDT',status:quoteData.quoteStatus==='CONNECTED'?'CONNECTED':quoteData.quoteStatus==='CONNECTING'?'NOT_CONFIGURED':'ERROR',description:'Cotações públicas em USDT; pares inexistentes ou dados vencidos ficam indisponíveis.',updatedAt:quoteData.quoteUpdatedAt}:integration);
     res.setHeader('Cache-Control','no-store');res.json(data);
   }
   async function sensitive(tx:Executor,req:Request,permissionOrTotp?:AdminPermission|string,totp?:string){
@@ -295,6 +303,16 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
     res.setHeader('Cache-Control','no-store');res.json(data);
   }));
   app.post('/api/wallets/deposits',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({amountCents:amountSchema,idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>deposit(tx,user,{...input,idempotencyKey:commandKey(req,input.idempotencyKey)}));res.status(201);await replyBootstrap(req,res);}));
+  app.get('/api/payments',route(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.json({payments:await payments.list(currentUser(req)),readiness:payments.readiness()});}));
+  app.post('/api/payments/quotes',route(async(req,res)=>{
+    const user=currentUser(req);const input=body(z.object({type:z.enum(['DEPOSIT','WITHDRAWAL']),amountCents:amountSchema,wallet:z.enum(['deposit','earnings','affiliate']).optional()}).strict(),req);
+    res.status(201).json(await payments.quote(user,input));
+  }));
+  app.post('/api/payments',route(async(req,res)=>{
+    const user=currentUser(req);const input=body(z.object({quoteId:z.string().max(80),idempotencyKey:keySchema,customerDocument:z.string().max(14),
+      pixKey:z.string().trim().max(180).optional(),pixKeyType:z.enum(['cpf','cnpj','email','phone','evp']).optional()}).strict(),req);
+    res.setHeader('Cache-Control','no-store');res.status(201).json(await payments.create(user,input));
+  }));
   app.post('/api/wallets/withdrawals',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({wallet:z.enum(['deposit','earnings','affiliate']),amountCents:amountSchema,idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>withdrawal(tx,user,{...input,idempotencyKey:commandKey(req,input.idempotencyKey)}));res.status(201);await replyBootstrap(req,res);}));
   app.post('/api/wallets/conversions',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({from:z.enum(['earnings','affiliate']),amountCents:amountSchema,idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>convert(tx,user,{...input,idempotencyKey:commandKey(req,input.idempotencyKey)}));await replyBootstrap(req,res);}));
   app.post('/api/market/positions',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({amountCents:amountSchema,idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>openMarket(tx,user,{...input,idempotencyKey:commandKey(req,input.idempotencyKey)}));res.status(201);await replyBootstrap(req,res);}));
@@ -302,7 +320,7 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
   app.post('/api/cycles/orders',route(async(req,_res)=>{currentUser(req);reject(409,'CYCLE_RULE_PENDING','A taxa dos planos de ciclo ainda não foi definida. Contratação desativada.');}));
   app.post('/api/support/tickets',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({subject:z.string().trim().min(3).max(120),message:z.string().trim().min(10).max(5000)}).strict(),req);const id=uid('ticket');await db.transaction(async tx=>{await tx.run('INSERT INTO support_tickets(id,scope,user_id,subject,message,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',[id,String(user.scope),String(user.id),input.subject,input.message,'OPEN',iso(),iso()]);await audit(tx,user,'TICKET_CREATED',id,{subject:input.subject});});res.status(201);await replyBootstrap(req,res);}));
 
-  app.get('/api/admin/overview',route(async(req,res)=>{const user=administrativeUser(req);const data=await adminOverview(db,user);data.integrations=data.integrations.map(i=>i.id==='payments'?{...i,name:'2PP',description:'Configuração final pendente: credenciais, contrato de API, assinaturas e homologação.'}:i.id==='quotes'?{...i,name:'Binance · Spot USDT',status:quotes.snapshot().quoteStatus==='CONNECTED'?'CONNECTED':'ERROR',updatedAt:quotes.snapshot().quoteUpdatedAt}:i);res.setHeader('Cache-Control','no-store');res.json(data);}));
+  app.get('/api/admin/overview',route(async(req,res)=>{const user=administrativeUser(req);const data=await adminOverview(db,user);data.integrations=data.integrations.map(i=>i.id==='payments'?{...i,name:'2PP',description:payments.readiness().reason}:i.id==='quotes'?{...i,name:'Binance · Spot USDT',status:quotes.snapshot().quoteStatus==='CONNECTED'?'CONNECTED':'ERROR',updatedAt:quotes.snapshot().quoteUpdatedAt}:i);res.setHeader('Cache-Control','no-store');res.json(data);}));
   app.patch('/api/admin/rules/:id',route(async(req,res)=>{
     const input=body(z.object({enabled:z.boolean().optional(),status:z.enum(['CONFIRMED','PENDING','NOT_APPLICABLE']).optional(),description:z.string().trim().min(10).max(2000).optional(),totp:totpSchema}).strict(),req);
     await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);const previous=await tx.get('SELECT * FROM product_rules WHERE scope=? AND id=?',[String(user.scope),String(req.params.id)]);if(!previous)reject(404,'RULE_NOT_FOUND','Regra não encontrada.');if(input.enabled&&Number(user.is_demo)!==1)reject(409,'POLICY_APPROVAL_REQUIRED','A liberação financeira requer políticas completas, provedor homologado e aprovação em duas etapas.');const enabled=input.enabled??Number(previous.enabled)===1;const status=input.status??String(previous.status);if(enabled&&status!=='CONFIRMED')reject(409,'RULE_NOT_CONFIRMED','Confirme a regra antes de ativar o interruptor.');await tx.run('UPDATE product_rules SET enabled=?,status=?,description=?,version=version+1 WHERE scope=? AND id=?',[enabled?1:0,status,input.description??String(previous.description),String(user.scope),String(req.params.id)]);await audit(tx,user,'RULE_VERSION_CREATED',String(req.params.id),{previous:{enabled:Number(previous.enabled)===1,status:previous.status,version:previous.version},next:{enabled,status,description:input.description??String(previous.description)},isDemo:Number(user.is_demo)===1});});res.json(await adminOverview(db,administrativeUser(req)));

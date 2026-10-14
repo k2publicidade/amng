@@ -56,9 +56,9 @@ Copie `.env.example` para `.env` e preencha os campos necessários. Nunca adicio
 
 ### 2PP
 
-O provedor escolhido é [2PP](https://2pp.online/). A documentação e as credenciais serão fornecidas na etapa final, conforme pedido do proprietário. A interface e as fronteiras do provedor já estão separadas em `server/providers/two-pp.ts`.
+O provedor escolhido é [2PP](https://2pp.online/). O adaptador PIX implementa autenticação com API Key/API Secret, cobranças com QR/copia e cola, saques com reserva, assinatura de webhooks e deduplicação. As credenciais foram verificadas sem criar transação externa. O roteiro e as limitações estão em [docs/2PP.md](docs/2PP.md).
 
-Depósitos e saques externos ainda **não são enviados**. O webhook retorna indisponibilidade até que o contrato da API, a autenticação, a assinatura, as transições e a conciliação sejam implementados e homologados. Preencher uma chave não libera dinheiro automaticamente.
+Operações reais exigem configuração explícita de câmbio USD/BRL, tarifas, versão da política e liberação no servidor. A cotação preserva os valores revisados. `TWO_PP_ENABLED=false` mantém novos pagamentos bloqueados; notificações assinadas de operações já registradas continuam sendo processadas. A liquidação real de depósito e saque ainda precisa ser homologada; build e testes simulados não a comprovam.
 
 ### Binance
 

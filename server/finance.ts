@@ -209,7 +209,7 @@ export async function reconcilePayment(tx:Executor,admin:Row,id:string,input:{st
     const owner=await tx.get('SELECT * FROM users WHERE id=?',[String(current!.user_id)]);
     await postLedger(tx,{user:owner!,wallet:current!.wallet as WalletId,amount:Number(current!.amount_cents),key:`${id}:refund`,kind:'WITHDRAWAL_REFUND',description:'Reserva devolvida após recusa confirmada · simulação',reference:id,createdAt:iso(now)});
   }
-  await tx.run('UPDATE payments SET status=?,external_reference=?,updated_at=? WHERE id=?',[input.status,input.reference??null,iso(now),id]);
+  await tx.run('UPDATE payments SET status=?,external_reference=?,updated_at=? WHERE id=?',[input.status,Number(current!.is_demo)===1?input.reference??null:current!.external_reference as string|null,iso(now),id]);
   await tx.run('INSERT INTO payment_events(id,payment_id,event_key,state,description,created_at) VALUES(?,?,?,?,?,?)',
     [uid('payment_event'),id,`${id}:${input.status}`,input.status,input.reference??'Revisão da operação',iso(now)]);
   await audit(tx,admin,'PAYMENT_RECONCILED',id,{previous:String(current!.status),status:input.status,reference:input.reference??null,isDemo:Number(current!.is_demo)===1});

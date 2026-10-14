@@ -87,7 +87,7 @@ export async function bootstrap(db:Database,user:Row|null,csrfToken:string,now=D
     const wallets:Wallet[]=[];
     for(const id of ['deposit','earnings','affiliate'] as WalletId[]){
       const available=user?await balance(tx,String(user.id),id):0;
-      const reservation=user?await tx.get("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM payments WHERE user_id=? AND wallet=? AND type='WITHDRAWAL' AND status IN ('PENDING','PROCESSING','REVIEW_REQUIRED')",[String(user.id),id]):undefined;
+      const reservation=user?await tx.get("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM payments WHERE user_id=? AND wallet=? AND type='WITHDRAWAL' AND status IN ('QUEUED','PENDING','PROCESSING','REVIEW_REQUIRED')",[String(user.id),id]):undefined;
       const reserved=Number(reservation?.amount??0);
       wallets.push({id,label:{deposit:'Depósitos',earnings:'Rendimentos',affiliate:'Afiliados'}[id],balanceCents:available+reserved,reservedCents:reserved,availableCents:available});
     }

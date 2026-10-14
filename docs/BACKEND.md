@@ -26,7 +26,7 @@ Revisão estática em 28/09/2026. Este documento descreve o código existente; n
 | `server/queries.ts` | DTOs do participante e da administração |
 | `server/catalog.ts` | Sete planos, regras pendentes, ciclos propostos e tabela de carreira |
 | `server/quotes.ts` | Binance público, cache com validade, reconexão e eventos |
-| `server/providers/two-pp.ts` | Fronteira da 2PP; contrato ainda pendente |
+| `server/providers/two-pp.ts` | Contrato PIX 2PP, autenticação e verificação HMAC; orquestração em `server/payments.ts` |
 | `server/fixtures.ts` | Histórico e rede explicitamente simulados |
 
 O schema inclui identidades/sessões, resets, catálogo, regras, contratos, ativações, diários contábeis, ledger, comandos idempotentes, pagamentos/eventos, market, comissões/estornos, carreira/funding/fechamentos, cupons, suporte e auditoria. `mining_cycles` guarda `paused_at` para o ciclo congelado. A abertura aplica o schema e registra versões 1 a 4, incluindo a migração aditiva de `admin_role` e de `paused_at`. As alterações futuras de schema precisam de migração própria; os registros de versão existentes não comprovam um ensaio de atualização ou restauração.
@@ -87,7 +87,10 @@ Todos os caminhos abaixo começam com `/api`. Mutações, exceto o webhook reser
 | `POST /admin/process` | `totp?`; apura períodos vencidos da demonstração | `ADMIN` |
 | `GET /admin/career/preview?month=AAAA-MM` | Caixa por bucket, exposição salarial, déficit, pendências e próxima competência | `ADMIN`, mesmo escopo |
 | `POST /admin/career/close` | `month: AAAA-MM`, `idempotencyKey`, `totp?` | `ADMIN`; competência encerrada e demonstração |
-| `POST /payments/2pp/webhook` | Retorna `503 PROVIDER_CONTRACT_PENDING`; nenhum crédito | Contrato de assinatura ainda ausente |
+| `POST /payments/quotes` | Snapshot privado USD/BRL, tarifas e validade | Sessão, CSRF e política explícita |
+| `POST /payments` | Cria cobrança ou reserva/envia saque uma única vez | Sessão, CSRF, cotação válida e idempotência |
+| `GET /payments` | Histórico privado, estado e instruções PIX | Sessão; sem documento, chave de destino ou segredos |
+| `POST /payments/2pp/webhook` | Crédito/conclusão/estorno por evidência autenticada | HMAC de corpo bruto, timestamp, referência, valores e deduplicação |
 
 Quando a chave é opcional no JSON de um comando financeiro, `Idempotency-Key` é obrigatório como alternativa. Erros retornam `{ error, code }`, com status HTTP. Respostas de mutações do participante normalmente devolvem o bootstrap atualizado; ações administrativas devolvem o overview ou `{ result, admin }`.
 
@@ -131,7 +134,7 @@ O calendário demonstrativo é UTC. Depois de um fechamento existente, a próxim
 
 Binance usa `exchangeInfo` para localizar pares Spot `TRADING` em USDT, REST para o primeiro preço e streams `miniTicker` para atualização. Quotes com mais de 60 segundos ficam nulas; há reconexão com espera de 5–60 segundos. A cotação é informativa e não move carteira. Não existe conversão de moeda minerada pela cotação até aprovação da política.
 
-2PP: manter para a configuração final, conforme pedido direto do proprietário. O adaptador não presume URL, autenticação ou assinatura. Para concluir, implementar a partir da documentação: criação, envio, referência local, moeda/valor exato, assinatura sobre corpo original, replay, eventos idempotentes, resposta ambígua e conciliação.
+2PP: contrato implementado conforme documentação fornecida em 13/10/2026, incluindo criação PIX, saque, assinatura do corpo bruto, eventos idempotentes e preservação de reservas em resposta incerta. Configuração e limites operacionais estão em [2PP.md](2PP.md). Câmbio/tarifas e homologação de liquidação real continuam pendentes; consulta externa autenticada e idempotência remota não são oferecidas no contrato disponível.
 
 ## Operação antes de lançamento
 

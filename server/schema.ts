@@ -82,6 +82,17 @@ CREATE TABLE IF NOT EXISTS payments (
   is_demo INTEGER NOT NULL, request_key TEXT NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id);
+CREATE TABLE IF NOT EXISTS payment_quotes (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), snapshot TEXT NOT NULL,
+  expires_at TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payment_details (
+  payment_id TEXT PRIMARY KEY REFERENCES payments(id), quote_id TEXT NOT NULL UNIQUE REFERENCES payment_quotes(id),
+  snapshot TEXT NOT NULL, recipient_encrypted TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS payment_instructions (
+  payment_id TEXT PRIMARY KEY REFERENCES payments(id), qr_code TEXT
+);
 CREATE TABLE IF NOT EXISTS payment_events (
   id TEXT PRIMARY KEY, payment_id TEXT NOT NULL REFERENCES payments(id), event_key TEXT NOT NULL UNIQUE,
   state TEXT NOT NULL, description TEXT NOT NULL, created_at TEXT NOT NULL
@@ -174,7 +185,7 @@ export async function migrate(db: Database) {
     : !!await db.get("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='mining_cycles' AND column_name='paused_at'");
   if(!cyclePauseColumn)await db.script('ALTER TABLE mining_cycles ADD COLUMN paused_at TEXT;');
   if (db.dialect === 'sqlite') {
-    for (const table of ['ledger_entries', 'market_accruals', 'accounting_journals', 'accounting_lines', 'audit_events', 'payment_events', 'career_periods', 'affiliate_commissions', 'commission_reversals', 'career_funding', 'career_funding_reversals', 'career_closings', 'career_awards', 'contract_cancellations', 'profit_sharing_rates']) {
+    for (const table of ['payment_quotes', 'payment_details', 'ledger_entries', 'market_accruals', 'accounting_journals', 'accounting_lines', 'audit_events', 'payment_events', 'career_periods', 'affiliate_commissions', 'commission_reversals', 'career_funding', 'career_funding_reversals', 'career_closings', 'career_awards', 'contract_cancellations', 'profit_sharing_rates']) {
       await db.script(`CREATE TRIGGER IF NOT EXISTS ${table}_no_update BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT,'append-only table'); END;
         CREATE TRIGGER IF NOT EXISTS ${table}_no_delete BEFORE DELETE ON ${table} BEGIN SELECT RAISE(ABORT,'append-only table'); END;`);
     }
@@ -185,7 +196,7 @@ export async function migrate(db: Database) {
   } else {
     await db.script(`CREATE OR REPLACE FUNCTION amng_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION 'append-only table'; END; $$;`);
-    for (const table of ['ledger_entries', 'market_accruals', 'accounting_journals', 'accounting_lines', 'audit_events', 'payment_events', 'career_periods', 'affiliate_commissions', 'commission_reversals', 'career_funding', 'career_funding_reversals', 'career_closings', 'career_awards', 'contract_cancellations', 'profit_sharing_rates']) {
+    for (const table of ['payment_quotes', 'payment_details', 'ledger_entries', 'market_accruals', 'accounting_journals', 'accounting_lines', 'audit_events', 'payment_events', 'career_periods', 'affiliate_commissions', 'commission_reversals', 'career_funding', 'career_funding_reversals', 'career_closings', 'career_awards', 'contract_cancellations', 'profit_sharing_rates']) {
       await db.script(`DROP TRIGGER IF EXISTS ${table}_immutable ON ${table};
         CREATE TRIGGER ${table}_immutable BEFORE UPDATE OR DELETE ON ${table} FOR EACH ROW EXECUTE FUNCTION amng_append_only();`);
     }
@@ -203,4 +214,5 @@ export async function migrate(db: Database) {
   await db.run('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?) ON CONFLICT(version) DO NOTHING', [3, new Date().toISOString()]);
   await db.run('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?) ON CONFLICT(version) DO NOTHING', [4, new Date().toISOString()]);
   await db.run('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?) ON CONFLICT(version) DO NOTHING', [5, new Date().toISOString()]);
+  await db.run('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?) ON CONFLICT(version) DO NOTHING', [6, new Date().toISOString()]);
 }

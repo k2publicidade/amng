@@ -102,7 +102,7 @@ export async function walletStatement(db: Database, user: Row, input: LedgerStat
     const rows = await tx.all(`${selection} WHERE ${condition.clause} ORDER BY l.created_at DESC,l.id DESC LIMIT ? OFFSET ?`, [...condition.params, pageSize, (currentPage - 1) * pageSize]);
     const scopeParams = [String(user.id), String(user.scope), Number(user.is_demo)];
     const balances = await tx.all('SELECT wallet,COALESCE(SUM(amount_cents),0) AS available FROM ledger_entries WHERE user_id=? AND scope=? AND is_demo=? GROUP BY wallet', scopeParams);
-    const reservations = await tx.all("SELECT wallet,COALESCE(SUM(amount_cents),0) AS reserved FROM payments WHERE user_id=? AND scope=? AND is_demo=? AND type='WITHDRAWAL' AND status IN ('PENDING','PROCESSING','REVIEW_REQUIRED') GROUP BY wallet", scopeParams);
+    const reservations = await tx.all("SELECT wallet,COALESCE(SUM(amount_cents),0) AS reserved FROM payments WHERE user_id=? AND scope=? AND is_demo=? AND type='WITHDRAWAL' AND status IN ('QUEUED','PENDING','PROCESSING','REVIEW_REQUIRED') GROUP BY wallet", scopeParams);
     const kinds = await tx.all('SELECT DISTINCT kind FROM ledger_entries WHERE user_id=? AND scope=? AND is_demo=? ORDER BY kind', scopeParams);
     const contracts = (await tx.all('SELECT id,plan_id,snapshot FROM contracts WHERE user_id=? AND scope=? AND is_demo=? ORDER BY started_at DESC,id DESC', scopeParams)).map(row => {
       const snapshot = ownedSnapshot(row);

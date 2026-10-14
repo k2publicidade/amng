@@ -4,7 +4,7 @@
 
 O projeto `amng` está publicado a partir de `k2publicidade/amng`, com PostgreSQL Neon exclusivo `amng-producao`, plano Free e conexão sensível `AMNG_DATABASE_URL`. O domínio `americanmining.site` usa Cloudflare DNS e delegação na Hostinger. A API health/bootstrap, cadastro, login, sessão persistente do usuário teste e bloqueio de acesso administrativo para MEMBER foram verificados em produção em 01/10/2026.
 
-A conta inicial ADMIN foi configurada pelo proprietário e aplicada em redeploy; o login administrativo e MFA ainda aguardam validação. SMTP e integração 2PP continuam pendentes. A publicação não comprova operação financeira ou telemetria física homologada. Credenciais não são registradas neste documento.
+A conta inicial ADMIN foi configurada pelo proprietário e aplicada em redeploy; o login administrativo e MFA ainda aguardam validação. Em 13/10/2026, API Key, API Secret e segredo de webhook 2PP foram configurados como segredos exclusivos de produção, junto à URL oficial, callback e `TWO_PP_ENABLED=false`. O adaptador foi implementado e os testes locais passaram em SQLite/PostgreSQL; câmbio/tarifas e liquidação real ainda aguardam definição/homologação. Veja [2PP.md](2PP.md). SMTP continua pendente. Credenciais não são registradas neste documento.
 
 A origem canônica é `https://americanmining.site`. `www.americanmining.site` e o alias público antigo redirecionam para ela para manter sessão e validação de origem no mesmo domínio.
 
