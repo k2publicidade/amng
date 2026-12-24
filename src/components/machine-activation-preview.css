@@ -1,0 +1,21 @@
+.machine-activation-preview{padding:20px;display:grid;gap:15px;margin-bottom:20px;border:1px solid color-mix(in srgb,var(--miner-accent) 32%,#203345);border-radius:16px;min-width:0}
+.activation-preview-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.activation-preview-heading h2{margin:8px 0 5px;font-size:clamp(20px,3vw,29px);line-height:1.18}
+.activation-preview-heading p{color:#a5b4c4;margin:0;font-size:13px;max-width:600px}
+.activation-preview-heading .eyebrow{display:flex;gap:7px;align-items:center;color:#67e8f9;font-size:11px;letter-spacing:.1em}
+.activation-preview-heading button{flex-shrink:0}
+.activation-preview-disclosure{display:flex;align-items:flex-start;gap:8px;background:#10242c;border:1px solid #23414b;padding:10px 12px;color:#bed5de;font-size:12px;line-height:1.5;border-radius:9px}
+.activation-preview-disclosure svg{flex:none;color:#67e8f9}
+.activation-preview-selector{max-width:440px;margin:0}
+.activation-preview-stage{height:clamp(300px,44vw,510px)!important;min-height:300px!important;margin:0}
+.activation-preview-mark{position:absolute;top:13px;left:13px;z-index:6;font-size:10px;font-weight:700;letter-spacing:.1em;color:#e2f3f7;background:#102128e8;border:1px solid #365460;padding:6px 9px;border-radius:4px;pointer-events:none}
+.activation-preview-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.activation-preview-status{display:grid;gap:5px;flex:1;min-width:160px}
+.activation-preview-status strong{font-size:16px;color:#eef6fa}
+.activation-preview-status span{font-size:12px;color:#9cb2c0}
+.activation-preview-steps{display:flex;gap:6px;width:min(180px,100%);margin-top:5px}
+.activation-preview-steps i{height:3px;flex:1;background:#264251;border-radius:4px;transition:background .25s}
+.activation-preview-steps i.complete{background:var(--miner-accent);box-shadow:0 0 10px var(--miner-accent)}
+.activation-preview-buttons{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:560px){.machine-activation-preview{padding:14px}.activation-preview-stage{height:315px!important}.activation-preview-buttons{width:100%}.activation-preview-buttons button{flex:1;justify-content:center}.activation-preview-heading button{width:100%;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.activation-preview-steps i{transition:none}}

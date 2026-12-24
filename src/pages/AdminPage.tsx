@@ -8,6 +8,7 @@ import { date, money, number, percent } from '../lib/format';
 import { pageVariants, fadeUp, scaleIn, staggerContainer, dynamicEase } from '../lib/animations';
 import Dialog from '../components/Dialog';
 import CareerClosingPanel from '../components/CareerClosingPanel';
+import MachineActivationPreview from '../components/MachineActivationPreview';
 import './admin.css';
 
 const statusText: Record<string, string> = { CONFIRMED: 'Confirmado', PENDING: 'Pendente', NOT_APPLICABLE: 'Não aplicável', DOCUMENTED: 'Documentado', APPROVED: 'Aprovado', PAUSED: 'Pausado', ACTIVE: 'Ativo', BLOCKED: 'Bloqueado', RESERVED: 'Reservado', PROCESSING: 'Processando', REVIEW: 'Em análise', REVIEW_REQUIRED: 'Conciliação necessária', PAID: 'Pago', CANCELLED: 'Cancelado', REJECTED: 'Rejeitado', OPEN: 'Aberto', ANSWERED: 'Respondido', CLOSED: 'Encerrado' };
@@ -73,6 +74,8 @@ export default function AdminPage({ data, refresh, notify }: PortalProps) {
           <RefreshCw size={15} />Atualizar dados
         </button>
       </motion.div>
+
+      <MachineActivationPreview />
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {!admin ? (

@@ -28,6 +28,8 @@ import { pageVariants, staggerContainer, fadeUp, scaleIn, dynamicEase } from '..
 import MinerVisual from '../components/MinerVisual';
 import Gauge from '../components/Gauge';
 import IgnitionStatus from '../components/IgnitionStatus';
+import MachineActivationPreview from '../components/MachineActivationPreview';
+import { canAccessAdmin } from '../../shared/permissions';
 import './miners.css';
 
 const QuantumReactorCanvas = lazy(() => import('../components/QuantumReactorCanvas'));
@@ -141,6 +143,8 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
           </div>
         </div>
       </motion.section>
+
+      {canAccessAdmin(data.user) && <MachineActivationPreview initiallyOpen={params.get('demo') === '1' || data.miners.length === 0} />}
 
       {/* 2. FLEET COCKPIT DUAL-PANE LAYOUT */}
       <div className="fleet-layout cyber-cockpit-grid">
