@@ -111,6 +111,9 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
   app.use('/api',(req,res,next)=>{
     if(!['POST','PUT','PATCH','DELETE'].includes(req.method))return next();
     try{
+      // A read-only reviewer may end or replace their own session, but cannot invoke any business or administrative mutation.
+      const actor=(req as AuthRequest).amngUser;
+      if(actor&&effectiveRole(actor)==='READ_ONLY'&&!['/auth/login','/auth/logout'].includes(req.path))reject(403,'READ_ONLY','Este perfil permite somente consultas.');
       const session=currentSession(req);const supplied=req.header('X-CSRF-Token')??'';
       if(!constantEqual(supplied,String(session.csrf_token)))reject(403,'CSRF_INVALID','Sua sessão foi atualizada. Recarregue a página e tente novamente.');
       const origin=req.header('Origin');
