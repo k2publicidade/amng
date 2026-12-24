@@ -28,17 +28,6 @@
       ],
       "destination": "https://americanmining.site/:path*",
       "permanent": true
-    },
-    {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "amng-virid.vercel.app"
-        }
-      ],
-      "destination": "https://americanmining.site/:path*",
-      "permanent": true
     }
   ]
 }

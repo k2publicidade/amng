@@ -30,6 +30,10 @@ import { ADMIN_PERMISSIONS, USER_ROLES, type AdminPermission } from '../shared/p
 import { effectiveRole, freshAdministrativeActor, requireAdminAccess, requirePermission } from './authorization.ts';
 
 const COOKIE='amng_session';
+const CANONICAL_ORIGIN='https://americanmining.site';
+const REVIEW_ORIGIN='https://amng-virid.vercel.app';
+// The existing public alias is for temporary authenticated presentation only.
+const isReviewAlias=(request:Request,config:Config)=>config.origin===CANONICAL_ORIGIN&&request.get('host')?.toLowerCase()==='amng-virid.vercel.app';
 const passwordSchema=z.string().min(12,'Use pelo menos 12 caracteres.').max(128);
 const amountSchema=z.number().int().min(1).max(100_000_000);
 const keySchema=z.string().min(8).max(120).regex(/^[A-Za-z0-9_.:-]+$/);
@@ -88,6 +92,11 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
   if(config.production&&(options.serverless||process.env.TRUST_PROXY==='1'))app.set('trust proxy',1);
   app.use(helmet({contentSecurityPolicy:config.production?undefined:false}));
   app.use(cookieParser());
+  app.use('/api',(req,res,next)=>{
+    if(isReviewAlias(req,config)&&!['GET','HEAD','OPTIONS'].includes(req.method)&&!['/auth/login','/auth/logout'].includes(req.path))
+      return res.status(403).json({error:'O endereço provisório permite apenas consultas e demonstração visual. Nenhuma operação real é autorizada neste endereço.',code:'REVIEW_ONLY'});
+    next();
+  });
   const limiterStore=(bucket:string)=>options.serverless?new DatabaseRateLimitStore(db,bucket,config.sessionSecret):undefined;
   app.use('/api',rateLimit({windowMs:15*60*1000,limit:600,standardHeaders:'draft-8',legacyHeaders:false,store:limiterStore('api'),message:{error:'Muitas solicitações. Tente novamente em alguns minutos.',code:'RATE_LIMITED'}}));
   app.post('/api/payments/2pp/webhook',express.raw({type:'application/json',limit:'64kb'}),route(async(req,res)=>{
@@ -117,8 +126,9 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
       const session=currentSession(req);const supplied=req.header('X-CSRF-Token')??'';
       if(!constantEqual(supplied,String(session.csrf_token)))reject(403,'CSRF_INVALID','Sua sessão foi atualizada. Recarregue a página e tente novamente.');
       const origin=req.header('Origin');
-      if(origin&&origin!==config.origin){
-        const incoming=new URL(origin);const expected=new URL(config.origin);
+      const expectedOrigin=isReviewAlias(req,config)?REVIEW_ORIGIN:config.origin;
+      if(origin&&origin!==expectedOrigin){
+        const incoming=new URL(origin);const expected=new URL(expectedOrigin);
         const loopback=['localhost','127.0.0.1'];
         if(config.production||!loopback.includes(incoming.hostname)||!loopback.includes(expected.hostname)||incoming.port!==expected.port)reject(403,'ORIGIN_REJECTED','Origem da solicitação não autorizada.');
       }

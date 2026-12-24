@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { createApplication } from '../server/app.ts';
@@ -129,6 +130,58 @@ test('HTTP acceptance with isolated sessions and a disposable database', async t
     });
   } finally {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    await runtime.close();
+  }
+});
+
+test('existing review alias permits same-origin authentication but not business mutations', async () => {
+  const runtime = await createApplication({ ...TEST_CONFIG, origin: 'https://americanmining.site' }, { db: await database() });
+  const server = runtime.app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  // Native HTTP preserves Host; fetch deliberately substitutes the loopback host.
+  function send(url:string, options:{method?:string;headers?:Record<string,string>;body?:string}={}):Promise<Response> {
+    return new Promise((resolve,reject)=>{
+      const req=httpRequest(url,{method:options.method,headers:options.headers},res=>{
+        const chunks:Buffer[]=[];
+        res.on('data',chunk=>chunks.push(chunk));
+        res.on('end',()=>{
+          const headers=new Headers();
+          for(let i=0;i<res.rawHeaders.length;i+=2)headers.append(res.rawHeaders[i],res.rawHeaders[i+1]);
+          resolve(new Response(Buffer.concat(chunks),{status:res.statusCode,headers}));
+        });
+      });
+      req.on('error',reject);req.end(options.body);
+    });
+  }
+  try {
+    // Test-only register on canonical host, then check the same account on the alias.
+    const canonical = 'https://americanmining.site';
+    const alias = 'https://amng-virid.vercel.app';
+    async function session(host: string) {
+      const response = await send(base + '/api/bootstrap', { headers: { Host: host } });
+      const data = await response.json() as BootstrapData;
+      return { Cookie: response.headers.getSetCookie()[0].split(';')[0], 'X-CSRF-Token': data.csrfToken, 'Content-Type': 'application/json', Host: host };
+    }
+    const email = 'temporary-review@example.invalid', password = 'Testing-alias-2026!';
+    const primary = await session('americanmining.site');
+    const registration = await send(base + '/api/auth/register', { method: 'POST', headers: { ...primary, Origin: canonical }, body: JSON.stringify({ name: 'Review Test', email, password, termsAccepted: true }) });
+    assert.equal(registration.status, 201);
+    const review = await session('amng-virid.vercel.app');
+    const attempt = (path:string, origin:string, extra = {}) => send(base + '/api' + path, { method:'POST', headers:{ ...review, Origin:origin, ...extra }, body: JSON.stringify({ email, password }) });
+    assert.equal((await attempt('/auth/login','https://untrusted.invalid')).status,403);
+    assert.equal((await attempt('/auth/login',canonical)).status,403);
+    assert.equal((await attempt('/auth/login',alias,{'X-CSRF-Token':''})).status,403);
+    const login=await attempt('/auth/login',alias);
+    assert.equal(login.status,200);
+    const account=await login.json() as BootstrapData;
+    assert.equal(account.user?.email,email);
+    const blocked=await send(base+'/api/orders',{method:'POST',headers:{ ...review, Cookie:login.headers.getSetCookie()[0].split(';')[0], 'X-CSRF-Token':account.csrfToken, Origin:alias },body:'{}'});
+    assert.equal(blocked.status,403);
+    assert.equal((await blocked.json() as {code:string}).code,'REVIEW_ONLY');
+    assert.equal((await attempt('/payments/2pp/webhook',alias)).status,403);
+  } finally {
+    await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
     await runtime.close();
   }
 });
