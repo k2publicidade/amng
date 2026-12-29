@@ -42,7 +42,7 @@ export function wearMap(){
   const map=new T.DataTexture(data,n,n,T.RGBAFormat);
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;
-  map.generateMipmaps=true;map.anisotropy=4;map.needsUpdate=true;
+  map.generateMipmaps=true;map.needsUpdate=true;
   return map;
 }
 
@@ -85,7 +85,7 @@ export function weather<M extends T.MeshStandardMaterial>(material:M,map:T.Textu
         vec4 wearMid=texture2D(wearMap,wearUv.yx/137.+.41);
         float wearFine=texture2D(wearMap,wearUv/wearGrain).b;
         float wearPatch=(wearBroad.r-.5)*1.5+(wearMid.a-.5)*.8;
-        float wearScratch=texture2D(wearMap,wearUv/190.+.27).g*wear.w;
+        float wearScratch=wearMid.g*wear.w;
         float wearDust=smoothstep(.8,1.,vUpward)*smoothstep(.42,.75,wearBroad.r+(wearMid.a-.5)*.5);
         diffuseColor.rgb*=1.+wearPatch*wear.x+(wearFine-.5)*wear.x*.5-wearScratch*.16;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33),wearDust*wear.x*.12);`)

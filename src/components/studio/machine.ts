@@ -62,7 +62,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const silk=(map:T.Texture)=>new T.MeshBasicMaterial({map,transparent:true,depthWrite:false});
   // Screen print takes the light of the sheet below it. The emissive floor keeps
   // the brand colours readable on the shaded side.
-  const ink=(map:T.Texture)=>new T.MeshStandardMaterial({map,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:.34,color:'#c9c9c9',roughness:.82,metalness:0,envMapIntensity:.22,transparent:true,depthWrite:false});
+  const ink=(map:T.Texture)=>new T.MeshStandardMaterial({map,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:.34,color:'#c9c9c9',roughness:.82,metalness:0,envMapIntensity:.22,alphaTest:.02,transparent:true,depthWrite:false});
   const shades=occlusionMaps();
   const seam=new T.MeshBasicMaterial({map:shades.strip,color:0x000000,transparent:true,depthWrite:false});
   const pocket=new T.MeshBasicMaterial({map:shades.spot,color:0x000000,transparent:true,depthWrite:false});
@@ -422,10 +422,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   floor.add(mirror);
   plate(floor,reflect,w*2.45,165,-psu/2,-front+4,.4).renderOrder=-1;
   // Upper right lamp of the room, close enough to fall off along the side sheet.
-  place(frame,new T.PointLight(0xffffff,235000,1000),w*.5+psu+300,h*.86,-d*.7);
+  place(frame,new T.PointLight(0xffffff,330000,1100),w*.5+psu+300,h*.86,-d*.7);
   const spill=place(frame,new T.PointLight(blue,0,250),0,-h*.1,front+74);
-  // Close practical at the upper left: gives the flat intake frame a falloff.
-  place(frame,new T.PointLight(0xffffff,17000,620),-w*.95,h*.52,front+150);
   const dust=airborne(id,Array.from({length:fans},(_,i)=>bottom+2+pitch*(i+.5)),Math.min(w-3,pitch-1));
   dust.visible=false;
   root.add(dust);

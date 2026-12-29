@@ -42,7 +42,7 @@ O comando **Pausar ciclo** desliga a máquina e congela o tempo restante do cicl
 
 - Antes de o WebGL carregar, ou sem ele, aparecem imagens geradas a partir dos próprios modelos, ligadas e desligadas.
 - Os ativos ligados do catálogo desligado só são carregados ao precisar deles. A área de controle é carregada por rota; o motor 3D não entra na abertura inicial do dashboard.
-- WebGL usa densidade limitada e pausa quando a página está oculta ou a área sai da tela. Sob carga contínua, sai primeiro o reflexo do piso e depois cai a resolução.
+- WebGL usa densidade limitada e pausa quando a página está oculta ou a área sai da tela. Sob carga contínua, sai primeiro o reflexo do piso e depois cai a resolução; se nada disso acelerar, a tela é que tem o limite, e a qualidade volta ao máximo.
 - `prefers-reduced-motion` usa estado estático e transição breve; interrompe partículas, ventiladores ornamentais e pulsos contínuos.
 
 ## Autoridade do estado

@@ -27,8 +27,8 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
   const camera=new T.PerspectiveCamera(21,1,20,4500);
   const env=studioLight(renderer);
   scene.environment=env.texture;
-  scene.environmentIntensity=.68;
-  const key=new T.DirectionalLight(0xffffff,2.15);
+  scene.environmentIntensity=.8;
+  const key=new T.DirectionalLight(0xffffff,2.5);
   key.position.set(-375,490,660);
   // Geometry stays in the same light space as the camera orbits. Reuse
   // the shadow map until a component actually moves in the exploded view.
@@ -43,13 +43,11 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
   key.shadow.normalBias=.36;
   key.shadow.radius=1.7;
   let lastShadow=-1;
-  const rim=new T.DirectionalLight(0xffffff,2);
-  rim.position.set(2,3,-5);
   const kick=new T.PointLight(red,6500,280);
   kick.position.set(140,-190,-243);
-  const fill=new T.DirectionalLight(0xffffff,1.05);
-  fill.position.set(4,.4,6);
-  scene.add(key,rim,kick,fill);
+  // Two lights here, the lamp and the ring inside the machine. Everything
+  // softer belongs to the environment: each extra light is paid per pixel.
+  scene.add(key,kick);
   if(!passes.sky){scene.environment=null;scene.add(new T.AmbientLight(0x9a9a9a,1.6))}
   let machine=buildMachine(initial.plan,invalidate);
   scene.add(machine.root);
@@ -62,7 +60,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
   let running=initial.starting, boot=0, intro=1;
   let onscreen=true, disposed=false, pointer:number|null=null, x=0, y=0;
   const target=new T.Vector3();
-  let quality=1, slow=0, mirrorOn=passes.reflection, tick=0;
+  let quality=1, slow=0, pace=0, heavy=0, settled=false, mirrorOn=passes.reflection, tick=0;
   const mirrored=new T.WebGLRenderTarget(512,512,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,samples:0});
   const twin=new T.PerspectiveCamera();
   const lastView=new T.Matrix4();
@@ -131,7 +129,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     width=canvas.clientWidth; height=canvas.clientHeight;
     if(!width||!height)return;
     camera.aspect=width/height;
-    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.35),width<680?1.6:1.8,1560/width,1450/height)*quality);
+    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.2),width<680?1.6:1.8,1560/width,1450/height)*quality);
     renderer.setSize(width,height,false);
     const reach=Math.min(640,Math.round(height*.62*quality));
     mirrored.setSize(Math.max(64,Math.round(reach*width/height)),Math.max(64,reach));
@@ -155,10 +153,18 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     const s=machine.spec;
     // Sustained load only: a stray slow frame is forgiven by the good ones after it.
     slow=active&&!reduced&&dt>.028?slow+1:Math.max(0,slow-.2);
-    if(slow>14&&quality>.67){
+    if(dt)pace=pace?pace*.88+dt*.12:dt;
+    if(slow>14&&!settled){
       // Give up the second render of the scene before giving up sharpness.
-      slow=0;
-      if(mirrorOn&&quality<1){mirrorOn=false}else{quality*=.86;resize(false)}
+      slow=0; heavy||=pace;
+      if(mirrorOn)mirrorOn=false;
+      else if(quality>.67){quality*=.86;resize(false)}
+      else{
+        // Nothing left to drop. If it never got faster the display itself is
+        // capped (battery saver, background pane): give the picture back.
+        settled=true;
+        if(pace>heavy*.85){quality=1;mirrorOn=passes.reflection;resize(false)}
+      }
     }
     const k=reduced?1:1-Math.exp(-dt*9);
     yaw+=(targetYaw-yaw)*k;
@@ -203,9 +209,6 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
       lastShadow=shadowPosition;
       renderer.shadowMap.needsUpdate=true;
     }
-    const shine=cinema*Math.sin(Math.PI*boot)**2;
-    rim.position.x=2+shine*4;
-    rim.intensity=2+shine*.8;
     // Camera dolly: control deck -> intake -> profile -> neutral product view.
     const approach=cinema*(ramp(boot,0,.21)-ramp(boot,.26,.53));
     const pass=cinema*(ramp(boot,.22,.52)-ramp(boot,.54,.96));
