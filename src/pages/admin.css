@@ -14,3 +14,62 @@
 .admin-career-budget small { font-size: 9px; color: var(--muted); }
 .admin-career-estimate strong { display: block; margin-top: 7px; font-size: 16px; color: var(--text); }
 @media(max-width:600px) { .admin-career-panel { padding:20px; } .admin-career-budget { grid-template-columns:1fr; gap:20px; } .admin-career-estimate { grid-template-columns:1fr; gap:16px; } }
+
+.admin-page .page-heading { margin-bottom:20px }
+.admin-page .page-heading .eyebrow { display:flex; gap:10px; align-items:center }
+.admin-page .page-heading .eyebrow::before { content:""; width:21px; height:2px; background:var(--red) }
+.admin-page .admin-totals { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px 0; margin-bottom:18px }
+.admin-page .admin-totals .panel { border:0; border-radius:0; background:none; padding:0 clamp(13px,1.65vw,30px); box-shadow:none }
+.admin-page .admin-totals .panel+.panel { border-left:1px solid var(--line) }
+.admin-page .admin-totals strong { font-size:clamp(23px,2vw,34px); font-weight:550; margin-top:10px; font-variant-numeric:tabular-nums; letter-spacing:-.045em; line-height:1.1 }
+.admin-page .admin-totals span { font-size:13px; color:#bababa }
+.admin-page .admin-totals svg { color:#bcbcbc }
+.admin-page .admin-mfa-bar { border-color:var(--line); background:#111; color:#ccc; margin-bottom:12px }
+.admin-page .admin-tabs { display:flex; gap:clamp(14px,1.9vw,34px); overflow-x:auto; scrollbar-width:thin; scrollbar-color:#444 transparent; border-color:var(--line); margin:0 0 20px }
+.admin-page .admin-tabs button { border-radius:0; background:none; color:var(--muted); font:500 14px var(--font); display:inline-flex; gap:9px; align-items:center; padding:14px 0; white-space:nowrap; border-bottom:2px solid transparent }
+.admin-page .admin-tabs button.active { border-color:var(--red); color:white }
+.admin-page .admin-tabs button::after { display:none }
+.admin-page .admin-tabs button:focus-visible { outline-offset:-2px }
+.admin-page .admin-tabs button:hover { color:white }
+.admin-studio-note,.admin-studio-note button,.admin-product,.admin-filter { display:flex; align-items:center; gap:12px }
+.admin-studio-note { justify-content:space-between; padding:13px 0; font-size:13px; color:var(--muted) }
+.admin-studio-note button { white-space:nowrap; color:white; padding:8px 0 }
+.admin-product { padding:0; text-align:left }
+.admin-product img { width:54px; height:54px; object-fit:contain }
+.admin-product svg { margin-left:12px; color:#aaa }
+.admin-product:hover svg { color:white }
+.admin-page .admin-rule-grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)) }
+.admin-page .admin-rule { padding:21px; background:var(--panel) }
+.admin-page .admin-rule h3 { font-size:18px }
+.admin-page .admin-rule :is(p,small,footer),.admin-page .admin-integration-row p { color:var(--muted); border-color:var(--line) }
+.admin-page .admin-rule p { font-size:14px }
+.admin-page .admin-rule small { font-size:11px }
+.admin-page .admin-rule footer { gap:14px; font-size:12px }
+.admin-page .admin-filter { margin:0 0 17px; position:relative; max-width:330px }
+.admin-filter>svg { position:absolute; left:14px; color:var(--muted) }
+.admin-page .admin-filter input[type=search]:not([type=radio]) { padding-left:40px }
+.admin-page .admin-ticket,.admin-page .admin-integration-row { border-color:var(--line) }
+.admin-page .admin-audit-detail { white-space:normal; min-width:200px; overflow-wrap:anywhere }
+@media(max-width:900px){
+  .admin-page .admin-totals { grid-template-columns:repeat(2,minmax(0,1fr)); padding:0 }
+  .admin-page .admin-totals .panel { padding:14px }
+  .admin-page .admin-totals .panel:nth-child(odd) { border-left:none }
+  .admin-page .admin-totals .panel:nth-child(n+3) { border-top:1px solid var(--line) }
+  .admin-studio-note { align-items:start; flex-direction:column; gap:5px }
+}
+@media(max-width:600px){
+  .admin-page .admin-tabs { gap:22px; margin-bottom:14px }
+  .admin-page .admin-tabs button { font-size:13px }
+  .admin-page .admin-totals { margin-bottom:9px }
+  .admin-page .admin-totals span { font-size:11px }
+  .admin-page .admin-totals strong { font-size:clamp(17px,5vw,24px) }
+  .admin-page .admin-totals .panel { padding:12px }
+  .admin-page .admin-totals svg { display:none }
+  .admin-page .page-heading { flex-direction:row; align-items:center; margin-bottom:15px }
+  .admin-page .page-heading h1 { font-size:28px }
+  .admin-page .page-heading .button { font-size:0; gap:0; width:40px; min-height:40px; padding:0 }
+  .admin-page .panel-header { flex-wrap:wrap; gap:12px }
+  .admin-page .admin-integration-row { flex-wrap:wrap }
+  .admin-page .admin-integration-row>div { min-width:60% }
+}
+

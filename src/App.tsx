@@ -77,15 +77,16 @@ function Shell({ data, refresh, notify }: PortalProps) {
   }, []);
   const logout = async () => { try { await post('/auth/logout'); window.location.assign('/'); } catch (error) { notify((error as Error).message, 'error'); } };
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.userAgent);
-  return <div className="app-shell">
+  return <div className={'app-shell'+(location.pathname==='/app/admin'?' app-shell--admin':'')}>
     <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
     {mobileOpen && <button className="sidebar-backdrop" aria-label="Fechar navegação" onClick={() => setMobileOpen(false)} />}
     <aside ref={sidebarRef} className={'sidebar ' + (mobileOpen ? 'is-open' : '')} role={mobileOpen ? 'dialog' : undefined} aria-modal={mobileOpen || undefined} aria-label="Navegação da plataforma">
-      <Link className="sidebar-brand" to="/app" aria-label="AMNG, visão geral"><Brand /><span>MINING CONTROL</span></Link>
-      <div className="workspace-label"><span className="status-dot" />AMERICAN MINING<span className="workspace-version">V.01</span></div>
-      <nav aria-label="Principal">{nav.map((item) => <div key={item.path}>{item.path === '/app/market' && <p className="nav-section">ECOSSISTEMA</p>}{item.path === '/app/network' && <p className="nav-section">SUA CONEXÃO</p>}<NavLink end={item.end} to={item.path} className={({ isActive }) => 'nav-link ' + (isActive ? 'active' : '')}><item.icon size={18} strokeWidth={1.6} /><span>{item.label}</span>{item.path === '/app/miners' && (data.miners?.length ?? 0) > 0 && <small>{data.miners.length.toString().padStart(2, '0')}</small>}</NavLink></div>)}</nav>
-      <div className="sidebar-bottom">
+      <Link className="sidebar-brand" to="/app" aria-label="AMNG, visão geral"><Brand /></Link>
+      <div className="workspace-label">OPERAÇÃO</div>
+      <nav aria-label="Principal">
         {canAccessAdmin(data.user) && <NavLink to="/app/admin" className={({ isActive }) => 'nav-link ' + (isActive ? 'active' : '')}><Shield size={18} /><span>Administração</span></NavLink>}
+        {nav.map((item) => <div key={item.path}>{item.path === '/app/market' && <p className="nav-section">ECOSSISTEMA</p>}{item.path === '/app/network' && <p className="nav-section">SUA CONEXÃO</p>}<NavLink end={item.end} to={item.path} className={({ isActive }) => 'nav-link ' + (isActive ? 'active' : '')}><item.icon size={18} strokeWidth={1.6} /><span>{item.label}</span>{item.path === '/app/miners' && (data.miners?.length ?? 0) > 0 && <small>{data.miners.length.toString().padStart(2, '0')}</small>}</NavLink></div>)}</nav>
+      <div className="sidebar-bottom">
         <NavLink to="/app/support" className="nav-link"><CircleHelp size={18} /><span>Central de ajuda</span><ArrowUpRight size={14} /></NavLink>
         <Link to="/app/profile" className="sidebar-user"><span className="avatar">{data.user?.name.slice(0, 2).toUpperCase()}</span><div><strong>{data.user?.name}</strong><small>{data.mode === 'demo' ? 'Conta demonstrativa' : 'Minha conta'}</small></div><ChevronDown size={14} /></Link>
       </div>
@@ -108,7 +109,7 @@ function Shell({ data, refresh, notify }: PortalProps) {
       </header>
       {data.mode === 'demo' && <div className="demo-strip"><span><span className="status-dot" />DEMONSTRAÇÃO INTERATIVA</span><p>Valores ilustrativos em um ambiente isolado.</p><Link to="/register">Criar minha conta <ArrowUpRight size={13} /></Link></div>}
       <main id="main-content" className="main-content"><Suspense fallback={<div className="page-loading"><span className="loader-line" /><p>Carregando sua área...</p></div>}><Outlet /></Suspense></main>
-      <footer className="workspace-footer"><span>© {new Date().getFullYear()} AMNG</span><span>American Mining <span className="footer-dot">·</span> Feito para acompanhar cada movimento.</span><Link to="/app/support">Precisa de ajuda? <ArrowUpRight size={11} /></Link></footer>
+      <footer className="workspace-footer"><span>© {new Date().getFullYear()} AMNG</span><span>American Mining</span><Link to="/app/support">Precisa de ajuda? <ArrowUpRight size={11} /></Link></footer>
     </div>
     <nav className="mobile-bottom-nav" aria-label="Navegação mobile">{[{ path: '/app', label: 'Início', icon: LayoutDashboard, end: true }, { path: '/app/miners', label: 'Máquinas', icon: Cpu }, { path: '/app/earnings', label: 'Rendimentos', icon: BarChart3 }, { path: '/app/wallets', label: 'Carteira', icon: Wallet }, { path: '/app/profile', label: 'Conta', icon: UserRound }].map(item => <NavLink key={item.path} end={item.end} to={item.path} className={({ isActive }) => isActive ? 'active' : ''}><item.icon size={20} strokeWidth={1.6} /><span>{item.label}</span></NavLink>)}</nav>
     <Dialog open={searchOpen} onClose={() => setSearchOpen(false)} title="Encontre seu próximo passo"><label className="field">Buscar<input autoFocus type="search" placeholder="Máquinas, carteiras, rede..." value={query} onChange={event => setQuery(event.target.value)} /></label><div className="search-results">{nav.filter(item => item.label.toLowerCase().includes(query.toLowerCase())).map(item => <button key={item.path} onClick={() => { navigate(item.path); setSearchOpen(false); setQuery(''); }}><item.icon size={19} /><span>{item.label}</span><ArrowUpRight size={16} /></button>)}{(data.plans ?? []).filter(plan => query && (plan.name + plan.machine + plan.coin).toLowerCase().includes(query.toLowerCase())).map(plan => <button key={plan.id} onClick={() => { navigate('/app/plans?plan=' + plan.id); setSearchOpen(false); }}><Cpu size={19} /><span>{plan.name} <small>{plan.machine}</small></span><ArrowUpRight size={16} /></button>)}</div></Dialog>

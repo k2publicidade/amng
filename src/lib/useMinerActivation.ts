@@ -3,6 +3,7 @@ import { useReducedMotion } from 'motion/react';
 import type { BootstrapData, Miner } from '../../shared/types';
 import type { PortalProps } from './portal';
 import { ApiError, post } from './api';
+import { confirmedBootDuration } from '../components/studio/catalog';
 
 export type CycleCommand = 'activate' | 'pause' | 'resume';
 
@@ -40,7 +41,7 @@ export function useMinerActivation({ refresh, notify }: Pick<PortalProps, 'refre
     timers.current.push(setTimeout(() => {
       setStartingId(null);
       busy.current = false;
-    }, reducedMotion ? 160 : 3600));
+    }, reducedMotion ? 160 : confirmedBootDuration));
     notify(message);
   };
 

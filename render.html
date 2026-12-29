@@ -1,0 +1,14 @@
+<!DOCTYPE html><style>*{margin:0}body.room{background:#050506 url(/assets/studio/room.webp) center/cover}canvas{width:100vw;height:100vh;display:block}</style><canvas></canvas><script type="module">
+// Finish check: /render.html?off=noise,shadow  or  ?until=7  or  ?room
+import {passes} from '/src/components/studio/realism.ts';
+const query=new URLSearchParams(location.search), names=Object.keys(passes);
+const off=(query.get('off')??'').split(','), until=+(query.get('until')??12);
+names.forEach((name,i)=>{passes[name]=i<until&&!off.includes(name)});
+document.body.classList.toggle('room',query.has('room'));
+const {createStudio}=await import('/src/components/studio/engine.ts');
+const canvas=document.querySelector('canvas');
+const controls={plan:'btc',active:false,starting:false,expanded:false,reduced:true,zoom:1,reset:0};
+const studio=createStudio(canvas,controls,()=>console.error('render failed'));
+const settle=ms=>new Promise(done=>setTimeout(done,ms));
+window.shot=async(plan,active,expanded,more={})=>{studio.update({...controls,plan,active,expanded,...more});await settle(260);return new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))};
+</script>

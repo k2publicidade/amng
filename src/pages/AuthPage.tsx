@@ -41,12 +41,11 @@ export default function AuthPage({ mode, authenticated, notify, demoEnabled = fa
       >
         <Link to="/" className="auth-brand"><Brand /></Link>
         <div className="auth-art-copy">
-          <p className="eyebrow">AMERICAN MINING</p>
-          <h1>O CONTROLE<br />ESTÁ <span>COM VOCÊ.</span></h1>
-          <p>Tecnologia. Potência. Conexão.</p>
+          <p className="studio-kicker"><span className="studio-rule"/> Cloud mining <i/> ALPH</p>
+          <h1>IceRiver AL3<span>.</span></h1>
         </div>
         <MinerVisual planId="alph" variant="hero" active />
-        <span className="auth-art-bottom">AMNG / MINING CONTROL CENTER</span>
+        <span className="auth-art-bottom">Arraste para girar o modelo</span>
       </motion.aside>
 
       <main className="auth-main">
@@ -59,9 +58,9 @@ export default function AuthPage({ mode, authenticated, notify, demoEnabled = fa
           transition={{ duration: 0.45, ease: dynamicEase }}
         >
           <Link to="/" className="auth-mobile-brand"><Brand /></Link>
-          <p className="eyebrow">{mode === 'register' ? 'SUA PRÓXIMA OPERAÇÃO' : mode === 'recover' ? 'ACESSO SEGURO' : 'BEM-VINDO À SUA CENTRAL'}</p>
-          <h2>{admin ? 'Acesso administrativo.' : mode === 'register' ? 'Crie sua conta.' : mode === 'recover' ? resetToken ? 'Nova senha.' : 'Recupere seu acesso.' : 'Entre na operação.'}</h2>
-          <p>{mode === 'register' ? 'Um lugar para acompanhar máquinas, ciclos e conexões.' : mode === 'recover' ? 'Vamos ajudar você a voltar à plataforma.' : 'Sua operação está a um passo de você.'}</p>
+          <p className="eyebrow">{admin?'AMNG / GESTÃO':mode === 'register' ? 'AMNG / CADASTRO' : mode === 'recover' ? 'AMNG / RECUPERAÇÃO' : 'AMNG / ACESSO'}</p>
+          <h2>{admin ? 'Acesso administrativo.' : mode === 'register' ? 'Crie sua conta.' : mode === 'recover' ? resetToken ? 'Nova senha.' : 'Recupere seu acesso.' : 'Entrar na conta.'}</h2>
+          <p>{admin?'Use a conta com permissão para administrar a plataforma.':mode === 'register' ? 'Cadastre seus dados para acompanhar máquinas e ciclos.' : mode === 'recover' ? resetToken?'Escolha uma senha com pelo menos 12 caracteres.':'Informe o e-mail usado no cadastro.' : 'Acesse suas máquinas, contratos e carteiras.'}</p>
           {sent ? (
             <div className="auth-confirmed">
               <Check size={30} />
@@ -93,7 +92,7 @@ export default function AuthPage({ mode, authenticated, notify, demoEnabled = fa
               )}
               {mode === 'login' && (
                 <>
-                  <details className="auth-mfa">
+                  <details className="auth-mfa" open={admin}>
                     <summary>Minha conta usa autenticação de dois fatores</summary>
                     <label className="field">Código do autenticador
                       <input inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={e => setTotp(e.target.value)} pattern="[0-9]{6}" maxLength={6} placeholder="000000" />
@@ -115,12 +114,12 @@ export default function AuthPage({ mode, authenticated, notify, demoEnabled = fa
               )}
               {error && <p className="form-error" role="alert">{error}</p>}
               <button className="button button-primary auth-submit" type="submit" disabled={busy}>
-                {busy ? 'Aguarde...' : mode === 'register' ? 'Criar minha conta' : mode === 'recover' ? resetToken ? 'Salvar nova senha' : 'Enviar instruções' : 'Entrar na plataforma'}
+                {busy ? 'Aguarde...' : mode === 'register' ? 'Criar minha conta' : mode === 'recover' ? resetToken ? 'Salvar nova senha' : 'Enviar instruções' : admin?'Entrar na administração':'Entrar na plataforma'}
                 <ArrowUpRight size={18} />
               </button>
             </form>
           )}
-          {mode !== 'recover' && (
+          {!admin && mode !== 'recover' && (
             <>
               {demoEnabled && !admin && <><div className="auth-divider"><span>OU CONHEÇA PRIMEIRO</span></div>
               <button className="button button-secondary auth-submit" disabled={busy} onClick={demo}>
