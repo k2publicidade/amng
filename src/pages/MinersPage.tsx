@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -15,7 +15,6 @@ import {
   Power,
   Radio,
   ShieldCheck,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import type { PortalProps } from '../lib/portal';
@@ -32,7 +31,7 @@ import MachineActivationPreview from '../components/MachineActivationPreview';
 import { canAccessAdmin } from '../../shared/permissions';
 import './miners.css';
 
-const QuantumReactorCanvas = lazy(() => import('../components/QuantumReactorCanvas'));
+
 
 const statusClass = (status: Miner['status']) => status === 'MINING' ? 'status-mining' : status === 'PAUSED' ? 'status-paused' : status === 'READY' ? 'status-ready' : 'status-expired';
 
@@ -80,18 +79,18 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
         <div className="fleet-hud-header">
           <div className="fleet-hud-title-wrap">
             <span className="fleet-hud-badge-tag">
-              <Zap size={11} /> CLOUD MINING / SUA OPERAÇÃO
+              CLOUD MINING / SUA OPERAÇÃO
             </span>
             <h1>
-              Minhas Máquinas<span className="heading-dot">.</span>
+              Minhas máquinas<span className="heading-dot">.</span>
             </h1>
-            <p className="eyebrow" style={{ color: '#7e9db5', marginTop: 4 }}>
+            <p className="eyebrow" style={{ color: 'var(--muted)', marginTop: 4 }}>
               Acompanhe suas máquinas e ative cada ciclo de 24 horas.
             </p>
           </div>
           <div className="fleet-hud-header-actions">
             <Link className="cyber-cta-btn" to="/app/plans">
-              <Sparkles size={14} /> Explorar máquinas <ArrowUpRight size={15} />
+              Explorar máquinas <ArrowUpRight size={15} />
             </Link>
           </div>
         </div>
@@ -125,7 +124,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
               <Activity size={11} />
               Rendimento 24h Estimado
             </span>
-            <div className="telemetry-value" style={{ color: '#10b981' }}>
+            <div className="telemetry-value" style={{ color: 'var(--text)' }}>
               {money(total24hEstimatedCents)}
               <small>POR CICLO</small>
             </div>
@@ -144,7 +143,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
         </div>
       </motion.section>
 
-      {canAccessAdmin(data.user) && <MachineActivationPreview initiallyOpen={params.get('demo') === '1' || data.miners.length === 0} />}
+      {canAccessAdmin(data.user) && <MachineActivationPreview plans={data.plans} initiallyOpen={params.get('demo') === '1' || data.miners.length === 0} />}
 
       {/* 2. FLEET COCKPIT DUAL-PANE LAYOUT */}
       <div className="fleet-layout cyber-cockpit-grid">
@@ -227,14 +226,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                           className="cyber-card-fuel-fill"
                           style={{
                             width: m.status === 'MINING' || m.status === 'PAUSED' ? `${minerRatio * 100}%` : m.status === 'READY' ? '0%' : '100%',
-                            background:
-                              m.status === 'MINING'
-                                ? `linear-gradient(90deg, color-mix(in srgb, ${minerAccent(m.planId)} 50%, #17344b), ${minerAccent(m.planId)})`
-                                : m.status === 'PAUSED'
-                                  ? 'rgba(125, 148, 170, 0.45)'
-                                  : m.status === 'READY'
-                                    ? 'rgba(245, 158, 11, 0.4)'
-                                    : 'rgba(100, 116, 139, 0.4)',
+                            background: m.status === 'MINING' ? 'var(--blue)' : 'var(--subtle)',
                           }}
                         />
                       </div>
@@ -246,7 +238,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                         </div>
                         <div className="cyber-card-metric-col">
                           <span>Ciclo Estimado</span>
-                          <strong style={{ color: 'var(--miner-accent)' }}>{money(m.cycleEstimatedCents)}</strong>
+                          <strong style={{ color: 'var(--text)' }}>{money(m.cycleEstimatedCents)}</strong>
                         </div>
                       </div>
                     </div>
@@ -269,7 +261,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
           )}
         </motion.section>
 
-        {/* RIGHT COLUMN: SELECTED RIG QUANTUM DOCK */}
+        {/* Selected contract and cycle controls */}
         <motion.section className="miner-detail cyber-master-dock" variants={fadeUp} style={{ '--miner-accent': selected ? minerAccent(selected.planId) : undefined } as CSSProperties}>
           <AnimatePresence mode="wait">
             {selected ? (
@@ -311,45 +303,10 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                   return (
                     <>
                       <div
-                        className={`quantum-hologram-stage ${
+                        className={`machine-console quantum-hologram-stage ${
                           isStarting ? 'is-starting' : ''
                         } ${selected.status === 'MINING' ? 'is-mining' : ''} ${selected.status === 'PAUSED' ? 'is-paused' : ''}`}
                       >
-                        {/* Three.js Quantum Particle Vortex & Ambient Reactor Field */}
-                        <Suspense fallback={null}><QuantumReactorCanvas
-                          planId={selected.planId}
-                          active={selected.status === 'MINING'}
-                          starting={isStarting}
-                          step={currentStep}
-                        /></Suspense>
-
-                        {/* Atmospheric Shockwave & Horizon Energy Sweeps */}
-                        <div className="quantum-stage-energy-ray" aria-hidden="true" />
-                        <div className="quantum-stage-shockwave-ring" aria-hidden="true" />
-                        <div className="quantum-stage-floor" aria-hidden="true" />
-
-                        {/* Concentric Orbital Radial Progress SVG */}
-                        <div className="quantum-orbit-ring" aria-hidden="true">
-                          <svg viewBox="0 0 320 320">
-                            <circle className="quantum-orbit-track" cx="160" cy="160" r="140" />
-                            <circle
-                              className="quantum-orbit-active-path"
-                              cx="160"
-                              cy="160"
-                              r="140"
-                              pathLength="100"
-                              style={{
-                                strokeDasharray: `${ratio * 100} 100`,
-                                stroke: selected.status === 'MINING'
-                                  ? minerAccent(selected.planId)
-                                  : selected.status === 'PAUSED'
-                                    ? '#7d94aa'
-                                    : '#224666',
-                              }}
-                            />
-                          </svg>
-                        </div>
-
                         <MinerVisual
                           planId={selected.planId}
                           variant="hero"
@@ -365,7 +322,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                         )}
 
                         <div className="quantum-cipher-tag">
-                          <Radio size={11} style={{ color: 'var(--miner-accent)' }} />
+                          <Radio size={11} style={{ color: 'var(--text)' }} />
                           <span>
                             {plan?.algorithm ?? 'Algoritmo a conectar'} · {selected.coin}
                           </span>
@@ -380,7 +337,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                         </div>
                       )}
 
-                      {/* Quantum Reactor Activation Core */}
+                      {/* The server confirms the cycle before playback begins. */}
                       <div className="quantum-reactor-section">
                         <button
                           className={`quantum-reactor-trigger ${
@@ -419,12 +376,12 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                                       : 'ENCERRADO'}
                           </span>
                           {selected.status === 'MINING' && !isStarting && (
-                            <small style={{ fontSize: '7.5px', color: '#688fa8', letterSpacing: '0.5px' }}>
+                            <small style={{ fontSize: '7.5px', color: 'var(--muted)', letterSpacing: '0.5px' }}>
                               DESLIGA A MÁQUINA
                             </small>
                           )}
                           {selected.status === 'PAUSED' && !isStarting && (
-                            <small style={{ fontSize: '7.5px', color: '#688fa8', letterSpacing: '0.5px' }}>
+                            <small style={{ fontSize: '7.5px', color: 'var(--muted)', letterSpacing: '0.5px' }}>
                               RETOMA O TEMPO CONGELADO
                             </small>
                           )}
@@ -434,7 +391,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                           <small>Mining Income Acumulado</small>
                           <strong>{money(selected.totalEarnedCents)}</strong>
                           <span>
-                            <ShieldCheck size={13} style={{ color: '#10b981' }} />
+                            <ShieldCheck size={13} style={{ color: 'var(--text)' }} />
                             Produção registrada
                           </span>
                         </div>
@@ -455,14 +412,14 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
 
                   <Gauge
                     value={selected.status === 'MINING' ? 100 : 0}
-                    color={selected.status === 'MINING' ? '#10b981' : selected.status === 'PAUSED' ? '#7d94aa' : '#52758d'}
+                    color={selected.status === 'MINING' ? 'var(--text)' : selected.status === 'PAUSED' ? 'var(--muted)' : 'var(--muted)'}
                   >
                     <Clock3 size={18} />
                     <strong>{selected.status === 'MINING' || selected.status === 'PAUSED' ? countdown(selected.cycleEndsAt, cycleClock(selected, now)) : '24h'}</strong>
                     <small>{selected.status === 'MINING' ? 'TEMPO RESTANTE' : selected.status === 'PAUSED' ? 'CONGELADO NO RESTANTE' : 'DURAÇÃO DO CICLO'}</small>
                   </Gauge>
 
-                  <Gauge value={selected.allocatedHashrate ? 100 : 0} color="#38bdf8">
+                  <Gauge value={selected.allocatedHashrate ? 100 : 0} color="var(--blue)">
                     <Radio size={18} />
                     <strong>
                       {selected.allocatedHashrate === null ? '—' : number(selected.allocatedHashrate, 2)}
@@ -484,7 +441,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                   <div>
                     <span>Potência do plano</span>
                     <strong>
-                      {selected.powerWeight} <small style={{ fontSize: 11, color: '#688fa8' }}>pts</small>
+                      {selected.powerWeight} <small style={{ fontSize: 11, color: 'var(--muted)' }}>pts</small>
                     </strong>
                   </div>
                 </div>
@@ -513,7 +470,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                       </div>
                       <div className="quantum-spec-item">
                         <dt>Taxa do Contrato</dt>
-                        <dd style={{ color: '#10b981' }}>{percent(selected.rateBps)} / ciclo</dd>
+                        <dd style={{ color: 'var(--text)' }}>{percent(selected.rateBps)} / ciclo</dd>
                       </div>
                       <div className="quantum-spec-item">
                         <dt>Data de Início</dt>
@@ -569,7 +526,7 @@ export default function MinersPage({ data, refresh, notify }: PortalProps) {
                   <Cpu size={54} strokeWidth={1.2} />
                 </div>
                 <div>
-                  <p className="eyebrow" style={{ color: '#00e5ff', marginBottom: 6 }}>
+                  <p className="eyebrow" style={{ color: 'var(--text)', marginBottom: 6 }}>
                     CONTROLE DA FROTA
                   </p>
                   <h2>Selecione uma máquina.</h2>

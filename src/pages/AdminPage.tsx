@@ -8,7 +8,9 @@ import { date, money, number, percent } from '../lib/format';
 import { pageVariants, fadeUp, scaleIn, staggerContainer, dynamicEase } from '../lib/animations';
 import Dialog from '../components/Dialog';
 import CareerClosingPanel from '../components/CareerClosingPanel';
-import MachineActivationPreview from '../components/MachineActivationPreview';
+import Showroom from '../components/studio/Showroom';
+import { poster } from '../components/studio/catalog';
+import { Box, Search } from 'lucide-react';
 import './admin.css';
 
 const statusText: Record<string, string> = { CONFIRMED: 'Confirmado', PENDING: 'Pendente', NOT_APPLICABLE: 'Não aplicável', DOCUMENTED: 'Documentado', APPROVED: 'Aprovado', PAUSED: 'Pausado', ACTIVE: 'Ativo', BLOCKED: 'Bloqueado', RESERVED: 'Reservado', PROCESSING: 'Processando', REVIEW: 'Em análise', REVIEW_REQUIRED: 'Conciliação necessária', PAID: 'Pago', CANCELLED: 'Cancelado', REJECTED: 'Rejeitado', OPEN: 'Aberto', ANSWERED: 'Respondido', CLOSED: 'Encerrado' };
@@ -17,7 +19,9 @@ function AuditStatus({ value }: { value: string }) { return <span className={'ba
 
 export default function AdminPage({ data, refresh, notify }: PortalProps) {
   const [admin, setAdmin] = useState<AdminData | null>(null);
-  const [tab, setTab] = useState('rules');
+  const [tab, setTab] = useState('studio');
+  const [selected, setSelected] = useState('btc');
+  const [filter, setFilter] = useState('');
   const [totp, setTotp] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,6 +61,15 @@ export default function AdminPage({ data, refresh, notify }: PortalProps) {
   const closeCareer = (month: string) => action('/admin/career/close', { month, idempotencyKey: 'career-close:' + month });
   const answer = async (e: FormEvent<HTMLFormElement>, id: string) => { e.preventDefault(); const f = new FormData(e.currentTarget); await action('/admin/tickets/' + id, { reply: f.get('reply'), status: f.get('status') }, 'patch'); };
 
+  const matchingRules=admin?.rules.filter(r=>r.label.toLowerCase().includes(filter.trim().toLowerCase()))??[];
+  function openArea(id:string){
+    setTab(id);
+    requestAnimationFrame(()=>{
+      const target=document.getElementById('tab-'+id);
+      target?.focus({preventScroll:true});
+      target?.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+    });
+  }
   return (
     <motion.div
       className="admin-page"
@@ -66,16 +79,16 @@ export default function AdminPage({ data, refresh, notify }: PortalProps) {
     >
       <motion.div className="page-heading" variants={fadeUp}>
         <div>
-          <p className="eyebrow">AMNG / OPERATION CONTROL</p>
+          <p className="eyebrow">AMERICAN MINING / GESTÃO</p>
           <h1>Administração<span className="heading-dot">.</span></h1>
-          <p>Configuração, atendimento e registro das decisões da operação.</p>
+
         </div>
         <button className="button button-secondary" onClick={() => load().catch(e => setError((e as Error).message))}>
           <RefreshCw size={15} />Atualizar dados
         </button>
       </motion.div>
 
-      <MachineActivationPreview />
+
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {!admin ? (
@@ -98,26 +111,9 @@ export default function AdminPage({ data, refresh, notify }: PortalProps) {
             ))}
           </motion.div>
 
-          <motion.div className="admin-mfa-bar" variants={fadeUp}>
-            <LockKeyhole size={17} />
-            <span>{data.mode === 'demo' ? 'Configurações isoladas da demonstração.' : 'Alterações sensíveis exigem seu autenticador.'}</span>
-            {data.mode !== 'demo' && (
-              <input
-                aria-label="Código de dois fatores para administração"
-                placeholder="000000"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={totp}
-                onChange={e => setTotp(e.target.value)}
-                maxLength={6}
-                pattern="[0-9]{6}"
-              />
-            )}
-            <span className="badge">{data.mode === 'demo' ? 'SANDBOX' : 'AUDITORIA ATIVA'}</span>
-          </motion.div>
-
           <motion.div className="admin-tabs" role="tablist" aria-label="Áreas da administração" variants={fadeUp}>
             {[
+              ['studio', 'Máquinas 3D'],
               ['rules', 'Regras'],
               ['plans', 'Planos & cupons'],
               ['users', 'Participantes'],
@@ -133,12 +129,40 @@ export default function AdminPage({ data, refresh, notify }: PortalProps) {
                 id={'tab-' + id}
                 key={id}
                 className={tab === id ? 'active' : ''}
+                tabIndex={tab===id?0:-1}
+                onKeyDown={event=>{
+                  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+                  event.preventDefault();
+                  const items=Array.from(event.currentTarget.parentElement!.querySelectorAll('button'));
+                  const index=items.indexOf(event.currentTarget);
+                  const next=event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowRight'?1:-1)+items.length)%items.length;
+                  items[next].focus();
+                  items[next].click();
+                }}
                 onClick={() => setTab(id)}
               >
-                {label}
+                {id==='studio' && <Box size={16}/>} {label}
               </button>
             ))}
           </motion.div>
+
+          {tab !== 'studio' && <motion.div className="admin-mfa-bar" variants={fadeUp}>
+            <LockKeyhole size={17} />
+            <span>{data.mode === 'demo' ? 'Configurações isoladas da demonstração.' : 'Alterações sensíveis exigem seu autenticador.'}</span>
+            {data.mode !== 'demo' && (
+              <input
+                aria-label="Código de dois fatores para administração"
+                placeholder="000000"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={totp}
+                onChange={e => setTotp(e.target.value)}
+                maxLength={6}
+                pattern="[0-9]{6}"
+              />
+            )}
+            <span className="badge">{data.mode === 'demo' ? 'SANDBOX' : 'AUDITORIA ATIVA'}</span>
+          </motion.div>}
 
           <motion.div
             role="tabpanel"
@@ -149,14 +173,23 @@ export default function AdminPage({ data, refresh, notify }: PortalProps) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: dynamicEase }}
           >
+            {tab === 'studio' && <>
+              <Showroom plans={admin.plans} compact selected={selected} onSelect={setSelected}/>
+              <div className="admin-studio-note">
+                <p>Teste visual dos modelos do catálogo. A simulação não altera máquinas físicas, contratos ou saldos.</p>
+                <button onClick={()=>openArea('plans')}>Gerenciar planos <ArrowRight size={15}/></button>
+              </div>
+            </>}
             {tab === 'rules' && (
               <>
                 <div className="pending-notice">
                   <ShieldCheck size={20} />
                   <p>Regras pendentes são preservadas como decisões operacionais. Alterar o estado de uma regra mantém as verificações de funding, termos e integrações do servidor. Contratos existentes preservam suas condições.</p>
                 </div>
+                <label className="admin-filter"><Search size={16}/><input aria-label="Buscar regra" type="search" placeholder="Buscar regra" value={filter} onChange={e=>setFilter(e.target.value)}/></label>
+                {!matchingRules.length&&<p role="status" className="empty-state">Nenhuma regra encontrada. Tente outro termo.</p>}
                 <div className="admin-rule-grid">
-                  {admin.rules.map(rule => (
+                  {matchingRules.map(rule => (
                     <article className="panel admin-rule" key={rule.id}>
                       <header>
                         <h3>{rule.label}</h3>
@@ -198,7 +231,9 @@ export default function AdminPage({ data, refresh, notify }: PortalProps) {
                       <tbody>
                         {admin.plans.map(plan => (
                           <tr key={plan.id}>
-                            <td><strong>{plan.name}</strong><br /><small>{plan.machine}</small></td>
+                            <td><button className="admin-product" title="Abrir em 3D" onClick={()=>{setSelected(plan.id);openArea('studio')}}>
+                              <img src={poster(plan.id)} alt=""/><span><strong>{plan.name}</strong><br/><small>{plan.machine}</small></span><Box size={15}/>
+                            </button></td>
                             <td>{money(plan.priceCents)}</td>
                             <td>{percent(plan.rateBps)}</td>
                             <td>{plan.powerWeight}</td>

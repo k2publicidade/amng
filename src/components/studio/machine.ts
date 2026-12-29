@@ -1,0 +1,515 @@
+import * as T from 'three';
+import { floorShadow, models, type ModelId } from './catalog';
+import { badge, blue, bounce, grain, grille, rolledSheet, label, portLabels, red, ringGlow } from './finish';
+import { airborne, emitterGlow, floorMirror, floorSize, haze, hazeCone, litBlades, occlusionMaps, passes, rotorSheen, sweptBlades, wearMap, weather } from './realism';
+import { group, batch, tools, place } from './parts';
+
+/** Everything that changes from one frame to the next. */
+export type Pose={
+  power:number; rpm:number; rocker:number; expand:number; spin:number; elapsed:number;
+  /** Seconds since the supply was energised. Drives the LED start-up. */ since:number;
+  motion:boolean;
+};
+// A discharge lamp striking: two false starts, then a steady rise.
+/** How far the opened machine rises off the floor, in millimetres. */
+export const exploded=84;
+const strike=(t:number)=>t<0?0:t<.05?.85:t<.13?.06:t<.19?.7:t<.31?.1:T.MathUtils.smoothstep(t,.28,.95);
+const glide=(x:number)=>x<=0?0:x>=1?1:x*x*x*(x*(6*x-15)+10);
+
+export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
+  const spec=models[id];
+  const { width:w, height:h, depth:d, fans, blades, psu, cap, offset }=spec;
+  const { box, disk, ring, pipe, plate, fanCase, blade, mesh }=tools();
+  const root=new T.Group();
+  const frame=group(root,-psu/2);
+  const front=d/2, rear=-front, bottom=-h/2, top=h/2;
+  const dark = id==='etc' || id==='kda';
+  const v = grain();
+  const worn = wearMap();
+  const metal=(color:string,metalness=.8,roughness=.32)=>new T.MeshStandardMaterial({color,metalness,roughness});
+  // Each material keeps its own roughness band: chrome, satin, moulded, rubber.
+  const steel=weather(metal('#c3c4c6',1,.24),worn,{tone:.05,rough:.12,bump:0});
+  const wire=weather(metal('#8b8c8e',1,.23),worn,{tone:.07,rough:.17,bump:0,grain:30});
+  const socket=metal('#0d0d0e',0,.86);
+  const jacket=weather(metal('#29292a',0,.6),worn,{tone:.1,rough:.12,bump:.05,grain:22});
+  const pcb=weather(metal('#191c24',0,.5),worn,{tone:.16,rough:.12,bump:.05,grain:28});
+  const alloy=metal(dark?'#666666':id==='sc'?'#e3e3e3':'#b6b7b9',.9,.36);
+  const brushed=alloy.clone();
+  brushed.map=rolledSheet();
+  brushed.bumpMap=v; brushed.bumpScale=.049; brushed.roughnessMap=v;
+  brushed.roughness=.4;
+  brushed.envMapIntensity=.86;
+  weather(brushed,worn,{tone:.028,rough:.04,bump:0,scratch:.09});
+  alloy.roughnessMap=v; alloy.bumpMap=v; alloy.bumpScale=.024;
+  weather(alloy,worn,{tone:.016,rough:.03,bump:0,scratch:.09});
+  const edge=weather(metal('#747576',1,.27),worn,{tone:.08,rough:.13,bump:0});
+  // Powder coat: orange peel over folded steel.
+  const graphite=weather(metal('#333334',.25,.47),worn,{tone:.12,rough:.1,bump:.07,grain:44,scratch:.12});
+  const fins=weather(metal('#77797c',.9,.46),worn,{tone:.09,rough:.12,bump:0,grain:34});
+  const polymer=weather(metal('#262627',0,.54),worn,{tone:.12,rough:.11,bump:.08,grain:36,scratch:.08});
+  const rubber=weather(metal('#171718',0,.88),worn,{tone:.12,rough:.07,bump:.06,grain:26});
+  const ringLight={value:0};
+  const carbon=litBlades(metal('#262627',.04,.44),ringLight);
+  carbon.side=T.DoubleSide; carbon.transparent=true;
+  const shutter=litBlades(metal('#262627',.04,.44),ringLight);
+  shutter.side=T.DoubleSide; shutter.transparent=true; shutter.depthWrite=false;
+  const swept=sweptBlades(blades), sheen=rotorSheen();
+  const smear=new T.MeshStandardMaterial({map:swept,transparent:true,depthWrite:false,roughness:.72,metalness:0,envMapIntensity:.6,color:'#a8a8a8',opacity:0});
+  const streak=new T.MeshBasicMaterial({map:sheen,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
+  const air=haze();
+  const stripe=metal(red,.24,.38);
+  const cord=metal(blue,.22,.44);
+  const silk=(map:T.Texture)=>new T.MeshBasicMaterial({map,transparent:true,depthWrite:false});
+  // Screen print takes the light of the sheet below it. The emissive floor keeps
+  // the brand colours readable on the shaded side.
+  const ink=(map:T.Texture)=>new T.MeshStandardMaterial({map,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:.34,color:'#c9c9c9',roughness:.82,metalness:0,envMapIntensity:.22,transparent:true,depthWrite:false});
+  const shades=occlusionMaps();
+  const seam=new T.MeshBasicMaterial({map:shades.strip,color:0x000000,transparent:true,depthWrite:false});
+  const pocket=new T.MeshBasicMaterial({map:shades.spot,color:0x000000,transparent:true,depthWrite:false});
+  const labelDepth=psu ? (d-offset-42)*.95 : (d-62)*.98;
+  const print=ink(label(id,dark,labelDepth/(psu?h-9:h-cap-8)));
+  const logo=silk(badge());
+  const led=metal('#1c1c1d',.1,.4);
+  led.emissive.set(blue);
+  const indicator=metal('#500714',.2,.2);
+  indicator.emissive.set(red);
+  const lamp=metal('#1c1c1d',.2,.4);
+  lamp.emissive.set(blue);
+  const glow=ringGlow();
+  const glare=new T.MeshBasicMaterial({map:glow,color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+  const reflect=new T.MeshBasicMaterial({map:bounce(),color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+  const rotors:T.Group[]=[];
+  const trails:T.Group[]=[];
+  const intakeLights:T.MeshStandardMaterial[]=[];
+  const smears:T.Mesh[]=[];
+  const layers:{node:T.Group,base:T.Vector3,delta:T.Vector3,at:number,tilt:number,turn:number}[]=[];
+  // `at` staggers the exploded view the way a technician would open the case.
+  function layer(parent:T.Group,x:number,y:number,z:number,dx:number,dy:number,dz:number,at=0,tilt=0){
+    const node=group(parent,x,y,z);
+    layers.push({node,base:node.position.clone(),delta:new T.Vector3(dx,dy,dz),at,tilt,turn:0});
+    return node;
+  }
+
+  function shade(parent:T.Group,m:T.Material,w:number,h:number,x:number,y:number,z:number){
+    if(passes.occlusion)plate(parent,m,w,h,x,y,z);
+  }
+  function bolt(parent:T.Group,x:number,y:number,z:number,r=3.6){
+    shade(parent,pocket,r*4.6,r*4.6,x+r*.18,y-r*.3,z+.12);
+    disk(parent,rubber,r*1.24,.9,x,y,z,16);
+    disk(parent,steel,r,1.8,x,y,z+1,16);
+    disk(parent,graphite,r*.52,.35,x,y,z+2,6);
+  }
+
+  function fan(parent:T.Group,x:number,y:number,z:number,size:number,mini=false,back=false,unlit=false){
+    const unit=group(parent,x,y,z);
+    if(back) unit.rotation.y=Math.PI;
+    unit.scale.setScalar(size/124);
+    const shell=unlit ? rubber : id==='sc' ? alloy : mini ? graphite : polymer;
+    fanCase(unit,shell,mini?0:rotors.length);
+    // A rear spider supports the axle but leaves the intake open.
+    if(mini)disk(unit,rubber,56,1,0,0,-28);
+    else{
+      disk(unit,polymer,15,10,0,0,-23);
+      for(let i=0;i<4;i++){
+        const support=box(unit,jacket,8,48,4,0,0,-26);
+        const a=i*Math.PI/2+Math.PI/4;
+        support.position.set(34*Math.sin(a),34*Math.cos(a),-26);
+        support.rotation.z=-a;
+      }
+    }
+    ring(unit,edge,55,.95,.7);
+    const light=mini||back?led:led.clone();
+    if(!back&&!mini)intakeLights.push(light);
+    ring(unit,light,52.5,2.1,-1.4);
+    const rotor=group(unit,0,0,-14);
+    for(const side of [-1,1]) {
+      for(const sign of [-1,1]){
+        box(unit,edge,12,1.1,1.8,side*34,sign*56,1,.4);
+        box(unit,graphite,1.4,18,1,side*56,sign*32,1);
+      }
+    }
+    rotors.push(rotor);
+    const count=mini?7:blades;
+    for(let k=0;k<count;k++) blade(rotor,carbon,count).rotation.z=k*Math.PI*2/count;
+    if(!back&&!unlit&&passes.blur){
+      const disc=plate(unit,smear,106,106,0,0,-8.6);
+      disc.renderOrder=2; smears.push(disc);
+      plate(unit,streak,106,106,0,0,-8.2).renderOrder=3;
+    }
+    if(!mini&&!back){
+      if(passes.volume){
+        const cone=mesh(unit,'haze',hazeCone,air);
+        cone.renderOrder=8;
+      }
+      // Blade positions sampled inside the open-shutter interval.
+      for(let i=0;i<4;i++){
+        const ghost=group(rotor);
+        for(let k=0;k<count;k++) blade(ghost,shutter,count).rotation.z=k*Math.PI*2/count;
+        trails.push(ghost);
+      }
+    }
+    disk(unit,polymer,17,18,0,0,-10,48);
+    disk(unit,graphite,14.8,1,0,0,-.4,48);
+    ring(unit,edge,15,.55,.5,48);
+    plate(unit,logo,17,17,0,0,.38).renderOrder=5;
+    const guard=group(unit);
+    for(const sign of [-1,1]) for(const side of [-1,1]){
+      const u=sign*52, t=side*52;
+      bolt(guard,u,t,2,4);
+      pipe(guard,edge,1.25,[[u,t,2],[u*.83,t*.83,5],[u*.68,t*.7,6],[u*.28,t*.28,6],[sign*12,side*13,6]]);
+    }
+    for(let i=0;i<(mini?4:6);i++) ring(guard,mini?edge:wire,17+i*(mini?11.8:7.25),mini?1.5:.95,6,mini?36:80);
+    // Light spill lies on the intake plane, so perspective keeps it in the case.
+    if(!back)plate(unit,glare,150,150,0,0,1.5).renderOrder=4;
+  }
+  // Front intake and rear exhaust detach independently from the control deck.
+  
+  const baffles:T.Mesh[]=[];
+  const pitch=(h-cap-4)/fans;
+  const face=layer(frame,0,0,front,0,-8,138,.17,.035);
+  const exhaust=layer(frame,0,0,rear,0,0,-97,.22,-.03);
+  for(const end of [face,exhaust]){
+    const sign=end===face?1:-1;
+    for(let i=0;i<=fans;i++)box(end,polymer,w-1,4,6,0,bottom+2+pitch*i,-30*sign,1);
+    // A black baffle closes the light gap when the case is mounted.
+    const baffle=box(end,socket,w-3,h-cap-6,1,0,-cap/2,-33*sign);
+    baffles.push(baffle);
+    for(const side of [-1,1]){
+      box(end,graphite,3,h-cap-5,30,side*(w/2-2),-cap/2,-18*sign,1);
+      box(end,edge,1,h-cap-12,3,side*(w/2-.5),-cap/2,-29*sign,.4);
+    }
+  }
+  // The control deck throws a soft shade over the top of the intake frame.
+  shade(face,seam,w-4,26,0,h/2-cap-14,2.35);
+  for(let i=0;i<fans;i++){
+    const y=bottom+2+pitch*(i+.5);
+    fan(face,0,y,0,Math.min(w-3,pitch-1));
+    fan(exhaust,0,y,0,Math.min(w-3,pitch-1),false,true);
+  }
+  if(id==='etc'){
+    // Anodised mesh door and a raised seam on the silent rack enclosure.
+    const door=silk(grille());
+    plate(face,door,w-6,h-cap-7,0,-cap/2,10).renderOrder=6;
+    for(const sign of [-1,1])box(face,graphite,4,h-cap-3,10,sign*(w/2-2),-cap/2,6,1);
+  }
+  const controller=layer(frame,0,top-cap/2,0,0,102,0,0,.045);
+  if(offset>25){
+    const bridge=layer(frame,0,top-cap+1,front-offset/2,0,42,0,.05,.03);
+    box(bridge,alloy,w,3,offset,0,0,0,1);
+    for(const side of [-1,1]){
+      box(bridge,edge,5,4,offset,side*w*.35,3.5,0,.6);
+      box(bridge,alloy,4,1,offset,side*w*.35,5.5,0,.4);
+    }
+  }
+  const deck=front-offset;
+  box(controller,graphite,w,cap,d-offset,0,0,-offset/2,2);
+  box(controller,alloy,w+1,3,d-offset+1,0,cap/2,-offset/2,1.2);
+  const panel=group(controller,0,0,deck);
+  panel.scale.set(w/148,cap/30,1);
+  box(panel,polymer,145,27,1,0,0,0,1.4);
+  plate(panel,silk(portLabels()),144,27,0,0,1);
+  for(const sign of [-1,1]) bolt(panel,sign*68,0,1,2.2);
+  // Rocker switch, ethernet jack, reset and two light pipes.
+  box(panel,rubber,19,17,4,-56,2,2,1.6);
+  const rocker=group(panel,-56,2,4);
+  box(rocker,stripe,15,14,4,0,0,0,1);
+  box(rocker,steel,1,4,.35,0,3,2.1);
+  const zero=group(rocker,0,-3,2.2);
+  ring(zero,steel,1.8,.4,0,16);
+  const jack=group(panel,-24,2,1);
+  box(jack,socket,20,15,.6,0,0,0,.25);
+  for(const side of [-1,1]){
+    box(jack,steel,1.3,14.5,5,9.35*side,0,2,.4);
+    box(jack,graphite,.6,12.5,4,8.45*side,0,2,.22);
+    box(jack,steel,5.4,2.55,5,6.15*side,6,2,.3);
+    box(jack,graphite,3.1,1.05,.45,6.35*side,6,4.5,.2);
+    box(jack,edge,.55,2.6,3,3.5*side,6,2,.15);
+  }
+  box(jack,steel,18,1.35,5,0,-6.7,2,.4);
+  box(jack,edge,7,.55,5,0,7.1,2,.2);
+  box(jack,polymer,16,2,2,0,-5.6,1);
+  for(let i=0;i<8;i++){
+    box(jack,steel,.63,4.2,.48,-5.25+i*1.5,-3.65,1.85,.16).rotation.x=-.47;
+  }
+  disk(panel,rubber,4,1,8,2,1);
+  disk(panel,edge,2.4,2,8,2,2);
+  for(const [i,m] of [indicator,lamp].entries()){
+    disk(panel,edge,3.6,1,27+i*16,2,1);
+    disk(panel,m,2.35,2,27+i*16,2,2);
+  }
+  const beam=(color:string)=>new T.MeshBasicMaterial({map:glowSpot,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
+  const glowSpot=emitterGlow(), linkGlow=beam(red), runGlow=beam(blue);
+  plate(panel,linkGlow,21,21,27,2,3.4); plate(panel,runGlow,21,21,43,2,3.4);
+  // Bundled signal cable around the right rail.
+  box(panel,rubber,10,13,6,59,2,3,1);
+  if(id!=='sc'&&id!=='etc'){
+    const plug=group(controller,w*.5+3,-48-cap/2,front-36.5);
+    box(plug,jacket,10,9.6,11,0,0,0,1.5);
+    box(plug,edge,2,10,11,-4,0,0,.6);
+    for(let i=-1;i<=1;i++)box(plug,graphite,1.2,9.7,10,1+i*2.1,0,0,.4);
+    for(let j=0;j<4;j++){
+    const a=w*.4+j*2-3, end=front-35-j*.9;
+    pipe(controller,[jacket,stripe,cord,jacket][j],1.35,[
+      [a,1,deck+4],[a+7,1,deck+10+j],[w*.5+6+j*2,-6,deck+11+j],
+      [w*.5+10+j*2,-26,front-12],[w*.5+8+j*2,-55,end],[w*.5+5,-48-cap/2,end]
+    ]);
+    }
+  }
+  for(const side of [-1,1]){
+    for(const z of [rear+10,deck-10]){
+      const seat=group(controller,side*(w/2-9),cap/2+1.5,z);
+      seat.rotation.x=-Math.PI/2;
+      bolt(seat,0,0,0,2);
+    }
+    for(let i=0;i<15;i++) box(controller,polymer,21,.6,2.4,side*w*.29,cap/2+1.6,rear+28+i*4.6,.25);
+  }
+
+  const bodyDepth=d-62;
+  const bh=h-cap;
+  const base=layer(frame,0,bottom+3,0,0,-52,0,.24);
+  box(base,graphite,w,6,d-4,0,-1,0,1);
+  box(base,edge,w-3,1.6,d-2,0,-2.5,0,.6);
+  for (const sign of [-1,1]) for(const s of [-1,1]){
+    const fx=sign*(w/2-17), fz=s*(d/2-23);
+    box(base,graphite,28,4,43,fx,-4,fz,1.6);
+    box(base,rubber,26,8,41,fx,-9,fz,2);
+    for(let j=0;j<3;j++)box(base,graphite,23,.75,40,fx,-7-j*1.7,fz+s,0);
+  }
+  for(const sign of [-1,1]){
+    const side=layer(frame,sign*(w/2-1.5),-cap/2,0,sign*124,0,0,sign>0?.1:.15,sign*-.05);
+    side.rotation.y=sign*Math.PI/2;
+    box(side,alloy,bodyDepth,bh-6,3.5,0,1,0,1.35);
+    plate(side,brushed,bodyDepth-3,bh-10,0,1,1.79);
+    // Lid overhang, the fold at the foot, and both vertical returns.
+    if(!psu||sign<0){
+      shade(side,seam,bodyDepth-4,34,0,bh/2-20,1.86);
+      const foot=group(side,0,-bh/2+15,0);foot.rotation.z=Math.PI;
+      shade(foot,seam,bodyDepth-4,20,0,0,1.86);
+    }
+    if(!psu||sign<0) plate(side,print,bodyDepth*.98,bh-8,0,0,1.93);
+    else{
+      for(const pos of [-1,1]){
+        box(side,edge,bodyDepth-6,1,1,0,pos*bh*.23,2);
+        for(let i=0;i<10;i++)box(side,graphite,1.1,11,.8,-bodyDepth/2+10+i*3.3,pos*bh*.31,1.9);
+      }
+    }
+    for(const s of [-1,1]){
+      box(side,edge,bodyDepth,4,4,0,s*(bh/2-5),1.4,.8);
+      for(const y of [-1,1])bolt(side,s*(bodyDepth/2-8),y*(bh/2-15),1.8,2.6);
+      for(let k=0;k<spec.rails;k++){
+        box(side,alloy,bodyDepth-6,2,2,0,s*(bh/2-9-k*4),2,.6);
+      }
+    }
+    if(sign>0 && id!=='sc' && id!=='etc') {
+      disk(side,rubber,5.3,1.9,-bodyDepth/2+6,bh/2-48,2.7,16);
+      disk(side,graphite,3.9,2,-bodyDepth/2+6,bh/2-48,4,16);
+    }
+    const ventCount=id==='etc'?28:id==='sc'?6:12;
+    for(let j=0;j<ventCount;j++){
+      const y=(j-(ventCount-1)/2)*5.7;
+      box(side,polymer,bodyDepth*.105,2.9,.9,bodyDepth*.383,y,1.84,.4);
+      box(side,edge,bodyDepth*.105,.85,1.45,bodyDepth*.383,y+1.5,2,.35);
+    }
+  }
+  const chips=group(frame);
+  // Hashboard stack with milled heatsinks and connector banks.
+  for(let i=-1;i<=1;i++){
+    const board=layer(chips,i*w*.293-10,-cap/2,0,i*44,0,0,.3+(1-i)*.055);
+    board.scale.x=1+(i+2)*.001; // seeds a different wear field per board
+    box(board,pcb,3,bh-14,bodyDepth-4,0,0,0,1);
+    // Cable headers, insulating blocks and controller chips on both faces.
+    for(let j=-1;j<=1;j++){
+      const z=(bodyDepth-28)*j*.32;
+      box(board,jacket,10,12,22,3,bh/2-10,z,.5);
+      box(board,edge,6,3,17,3,bh/2-4,z,.45);
+      box(board,socket,4,2,15,3,bh/2-3,z);
+      for(let p=0;p<6;p++)box(board,steel,.8,2,.8,3,bh/2-2,z-6+p*2.4);
+    }
+    for(const side of [-1,1])for(let n=0;n<4;n++){
+      const y=(bh-36)*(n/4-.375);
+      box(board,steel,4,3,8,4,y,(bodyDepth*.5-7)*side);
+      box(board,jacket,8,7,6,7,y,(bodyDepth*.5-7)*side);
+    }
+    for(let r=-2;r<=2;r++){
+      const y=r*(bh-28)/5;
+      for(let j=-2;j<=2;j++){
+        const z=j*(bodyDepth-18)/5;
+        box(board,graphite,8,32,34,5,y,z);
+        box(board,steel,2,24,26,9,y,z);
+      }
+      for(let j=0;j<7;j++){
+        box(board,j===0||j===6?edge:fins,18,1.35,bodyDepth-16,18,y-14+j*4.6,0);
+      }
+      box(board,graphite,2,34,bodyDepth-16,9,y,0);
+      for(let j=0;j<7;j++){
+        box(board,polymer,2.8,16,14,-2.4,y,j*30-90);
+        box(board,edge,1,11,10,-4,y,j*30-90);
+      }
+      for(let j=0;j<6;j++)box(board,steel,6,3.1,3,3,y+j*5-13,bodyDepth/2-1);
+      for(let j=0;j<4;j++){
+        const z=(bodyDepth-48)*(j/4-.375);
+        const slot=y+(bh-28)/10;
+        if(r<2){
+          box(board,polymer,5,7,13,4,slot,z);
+          box(board,edge,.5,3,6,6.6,slot,z);
+          box(board,steel,1.5,2.4,3,3,slot,z+10);
+          box(board,steel,1.5,2.4,3,3,slot,z-10);
+          box(board,pcb,.4,3,10,1.78,slot,z+16);
+        }
+      }
+    }
+    box(board,led,3,bh-32,2,7,0,bodyDepth/2);
+  }
+
+  if(psu){
+    const length=d-offset-42;
+    const supply=layer(frame,(w+psu)/2+4,-1,deck-length/2,184,0,-45,.04,-.04);
+    box(supply,alloy,psu,h-3,length,0,0,0,2);
+    const side=group(supply,psu/2+.2);
+    side.rotation.y=Math.PI/2;
+    plate(side,brushed,length-5,h-9,0,0,.05);
+    plate(side,print,length*.95,h-9,0,0,.24);
+    for(const sign of [-1,1])for(const end of [-1,1])bolt(side,sign*(length/2-8),end*(h/2-12),.4,2.4);
+    if(id==='kda'||id==='ckb'){
+      for(let j=0;j<7;j++)box(side,polymer,3,h*.45,1,length*.435-j*5,0,.6,.4);
+      for(const end of [-1,1])box(side,edge,1.2,h-23,1.2,end*length*.47,0,.4);
+    }
+    if(id==='doge'){
+      for(let j=0;j<21;j++)box(side,graphite,27,2,1,length*.405,50-5*j,.6,.4);
+    }
+    for(let j=0;j<4;j++) box(side,edge,length-4,1.5,1,0,top-12-j*4,0);
+    for(const side of [-1,1]){
+      box(supply,graphite,psu-8,4,34,0,bottom,side*(length/2-23),1.2);
+      box(supply,rubber,psu-13,8,31,0,bottom-6,side*(length/2-23),2);
+    }
+    for(const s of [-1,1]){
+      const bezel=group(supply,0,0,s*length/2);
+      if(s<0)bezel.rotation.y=Math.PI;
+      box(bezel,graphite,psu-3,h-6,4,0,0,2,1.6);
+      const n=id==='ckb'||id==='kda'?3:2;
+      for(let i=0;i<n;i++) fan(bezel,0,top-64-i*(h-146)/(n-1),20,psu-8,true,false,s<0);
+      for(let j=0;j<5;j++)box(bezel,rubber,psu-20,2,1,0,top-12-j*4,4);
+      box(bezel,rubber,35,24,4,0,bottom+26,5,2);
+      box(bezel,edge,28,18,1,0,bottom+26,7,1);
+      box(bezel,rubber,25,15,1,0,bottom+26,8,1);
+      for(let j=-1;j<=1;j++) box(bezel,steel,1.5,5,3,j*7,bottom+(j===0?29:24),9);
+      for(const s of [-1,1])bolt(bezel,s*(psu/2-6),bottom+8,4,2);
+    }
+  }
+  const floor=group(root,0,bottom-10,0);
+  floor.rotation.x=-Math.PI/2;
+  let grounded=!passes.shadow, gone=false;
+  const cast=new T.TextureLoader().load(floorShadow(id),()=>{if(!gone){grounded=true;onLoad()}});
+  cast.anisotropy=4;
+  const contact=new T.MeshBasicMaterial({map:cast,color:0x000000,transparent:true,depthWrite:false});
+  const [floorWidth,floorDepth]=floorSize(id);
+  const shadowPlane=plate(floor,contact,floorWidth,floorDepth,0,0,0);
+  shadowPlane.renderOrder=-3; shadowPlane.visible=passes.shadow;
+  // Rubber on concrete: the last few millimetres where no light gets in.
+  const grip=new T.MeshBasicMaterial({map:shades.spot,color:0x000000,transparent:true,depthWrite:false});
+  const press=(x:number,z:number,wide:number,deep:number)=>{
+    for(const k of [1.55,2.3])shade(floor,grip,wide*k,deep*k,x,-z,.3+k*.1);
+  };
+  for(const i of [-1,1])for(const j of [-1,1])press(-psu/2+i*(w/2-17),j*(front-23),27,42);
+  if(psu){
+    const length=d-offset-42;
+    for(const j of [-1,1])press(w/2+4,deck-length/2+j*(length/2-23),psu-13,31);
+  }
+  const mirrorFinish=floorMirror(id);
+  mirrorFinish.uniforms.wearMap.value=worn;
+  const mirror=new T.Mesh(new T.PlaneGeometry(w+psu+620,d+620),mirrorFinish);
+  mirror.renderOrder=-2; mirror.visible=false;
+  floor.add(mirror);
+  plate(floor,reflect,w*2.45,165,-psu/2,-front+4,.4).renderOrder=-1;
+  // Upper right lamp of the room, close enough to fall off along the side sheet.
+  place(frame,new T.PointLight(0xffffff,235000,1000),w*.5+psu+300,h*.86,-d*.7);
+  const spill=place(frame,new T.PointLight(blue,0,250),0,-h*.1,front+74);
+  // Close practical at the upper left: gives the flat intake frame a falloff.
+  place(frame,new T.PointLight(0xffffff,17000,620),-w*.95,h*.52,front+150);
+  const dust=airborne(id,Array.from({length:fans},(_,i)=>bottom+2+pitch*(i+.5)),Math.min(w-3,pitch-1));
+  dust.visible=false;
+  root.add(dust);
+  batch(root);
+  const textures=new Set<T.Texture>([v,worn,print.map!,logo.map!,glow,cast,swept,sheen,shades.strip,shades.spot,glowSpot]);
+  const materials=new Set<T.Material>([cord,alloy,glare,shutter,air,smear,streak,seam,pocket,mirrorFinish,grip,linkGlow,runGlow]);
+  const geometries=new Set<T.BufferGeometry>([dust.geometry]);
+  materials.add(dust.material);
+  root.traverse(child=>{
+    if(child instanceof T.Mesh || child instanceof T.Sprite){
+      materials.add(child.material);
+      if('map' in child.material && child.material.map)textures.add(child.material.map);
+      if(child instanceof T.Mesh){
+        geometries.add(child.geometry);
+        child.receiveShadow=child.material.isMeshStandardMaterial && !child.material.transparent;
+        child.castShadow=child.receiveShadow && child.material!==carbon && child.material!==brushed;
+        if(child.material===print||child.material===carbon)child.receiveShadow=true;
+      }
+    }
+  });
+  const markers=[
+    group(controller,0,0,deck+8),
+    group(face,0,bottom+pitch*1.5,12),
+    group(chips,12,0,bodyDepth*.35)
+  ];
+  return {
+    root, spec, rocker, markers,
+    floor, mirror, dust,
+    update({power,rpm,rocker:lever,expand,spin,elapsed,since,motion}:Pose){
+      chips.visible=expand>.002||offset>0;
+      for(const panel of baffles)panel.visible=expand<.002;
+      rocker.rotation.x=.32-lever*.64;
+      led.emissiveIntensity=power*.92*strike(since-.12);
+      let ring=0;
+      intakeLights.forEach((light,i)=>{
+        const level=power*strike(since-.08-i*.24);
+        light.emissiveIntensity=.98*level;
+        ring+=level/intakeLights.length;
+      });
+      ringLight.value=ring;
+      // Shutter open for 1/48 s: ghosts, then a continuous swept disc.
+      const swing=passes.blur?rpm*.354:0;
+      const smooth=T.MathUtils.smoothstep(swing,.06,.34);
+      carbon.opacity=1-.66*smooth; carbon.depthWrite=smooth<.3;
+      shutter.opacity=.3*Math.min(1,swing*6);
+      trails.forEach((trail,i)=>{
+        trail.visible=shutter.opacity>.01;
+        trail.rotation.z=[-.5,-.25,.25,.5][i%4]*swing;
+      });
+      smear.opacity=smooth*.4; streak.opacity=.1*smooth;
+      smears.forEach((disc,i)=>{disc.visible=smooth>.004;disc.rotation.z=-spin*.11+i*1.9});
+      // Network traffic is irregular; the run light is not.
+      const busy=motion&&Math.sin(Math.floor(elapsed*11)*127.1)*43758.5453;
+      const packet=busy===false?1:busy-Math.floor(busy)>.3?1:.16;
+      indicator.emissiveIntensity=power*strike(since-.02)*packet;
+      lamp.emissiveIntensity=power*1.05*T.MathUtils.smoothstep(since,1.5,1.62);
+      linkGlow.opacity=indicator.emissiveIntensity*.8; runGlow.opacity=lamp.emissiveIntensity*.95;
+      glare.opacity=ring*.36;
+      air.uniforms.power.value=ring*(1-expand);
+      contact.opacity=grounded?1-glide(expand)*.28:0;
+      // Lifted, spread out parts share a wider and softer shadow.
+      shadowPlane.scale.set(floorWidth*(1+.34*glide(expand)),floorDepth*(1+.3*glide(expand)),1);
+      grip.opacity=Math.max(0,1-expand*6);
+      reflect.opacity=ring*.3*(1-expand);
+      spill.intensity=ring*13500;
+      rotors.forEach((rotor,i)=>{rotor.rotation.z=spin*(1+i*.023)+i*1.27});
+      // The case answers when the rotors cross its natural frequency.
+      const shake=motion?Math.exp(-(((rpm-.42)/.15)**2))*.34:0;
+      frame.position.x=-psu/2+Math.sin(elapsed*151)*shake;
+      // Opened, the parts hover: clear the floor so shadow and reflection hold.
+      frame.position.y=Math.sin(elapsed*197+1)*shake*.45+glide(expand)*exploded;
+      for(const part of layers){
+        const progress=glide((expand-part.at)/.59);
+        part.node.position.copy(part.base).addScaledVector(part.delta,progress);
+        const lean=part.tilt*Math.sin(Math.PI*progress);
+        part.node.rotateZ(lean-part.turn); part.turn=lean;
+      }
+    },
+    dispose(){
+      gone=true;
+      root.traverse(child=>{if(child instanceof T.InstancedMesh) child.dispose()});
+      geometries.forEach(g=>g.dispose());
+      materials.forEach(m=>m.dispose());
+      textures.forEach(m=>m.dispose());
+    }
+  };
+}

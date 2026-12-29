@@ -1,0 +1,102 @@
+html { scroll-behavior:smooth; }
+::selection {color:white;background:var(--blue)}
+body { background:var(--bg); font-family:var(--font) }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible { outline-color:white }
+.button-primary,.button-primary:not(:disabled):hover { background:var(--red); border-color:var(--red); color:white }
+.button-secondary { background:#181818; border-color:#383838; color:white }
+.button-secondary:not(:disabled):hover { background:#252525; border-color:#606060 }
+.dialog.app-dialog { background:#101011; border-color:#343435; color:white; border-radius:10px }
+.visuals-preloader { background:#070707 }
+.visuals-preloader-rule span { background:var(--red) }
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Workspace navigation, form controls and status semantics */
+.app-shell .sidebar { padding:26px 14px 16px; background:#0b0b0c; scrollbar-color:#333 transparent }
+.sidebar .sidebar-brand { padding:0 13px 21px }
+.sidebar .sidebar-brand .visuals-brand { width:131px }
+.sidebar .workspace-label,.sidebar .nav-section { color:var(--subtle); font:10px var(--mono); letter-spacing:.12em; border:0; padding:0; margin:21px 13px 9px }
+.sidebar .nav-link { color:#bdbdbf; font-size:13px; letter-spacing:-.01em; min-height:40px; border-radius:4px }
+.sidebar .nav-link:hover { color:white; background:#171718 }
+.sidebar .nav-link.active { background:#1c1c1e; box-shadow:inset 3px 0 var(--red); color:white; border-color:transparent }
+.sidebar .nav-link.active > svg,.sidebar .nav-link small { color:white }
+.sidebar .sidebar-bottom { padding-top:18px }
+.sidebar .sidebar-user { border-color:var(--line) }
+.sidebar .avatar { background:var(--blue); color:white }
+.workspace { background:var(--bg) }
+.workspace .topbar { height:67px; background:#0b0b0c; border-color:var(--line) }
+.breadcrumb strong { color:#eee; font-size:13px }
+.workspace .search-trigger,.workspace .search-trigger kbd { border-color:var(--line); background:#141414; color:var(--muted) }
+.workspace .demo-strip { border-color:var(--line); background:#151516; min-height:33px; color:#bbb; font-size:12px }
+.workspace .demo-strip>span,.workspace .demo-strip a { color:#eee }
+.demo-strip>span .status-dot,.icon-button i { background:var(--red) }
+.workspace .page-heading h1 { font-size:clamp(32px,3.2vw,55px); font-weight:650; letter-spacing:-.052em }
+.workspace .panel,.app-shell .data-table th,.app-shell .data-table td,.workspace .panel-header { border-color:var(--line) }
+.app-shell .data-table td { color:#ccc; font-size:13px }
+.app-shell .data-table th { color:#bbb; font-size:10px; background:#181818 }
+.app-shell .data-table tr:hover td { background:#1c1c1d }
+.workspace .panel-header h2,.workspace .panel h3 { font-weight:600; letter-spacing:-.03em }
+body .field input,body .field select,body input:not([type=checkbox]):not([type=radio]),body select,body textarea {
+  background:#0a0a0b; color:#eee; border:1px solid #393939; border-radius:5px;
+}
+body input:not([type=checkbox]):not([type=radio]):focus,body select:focus,body textarea:focus { border-color:white }
+body .field,.checkbox-field,.dialog .field { color:#d2d2d2 }
+body .badge { color:#ddd; background:#191919; border-color:#343434; font:10px var(--mono) }
+body .badge-green,body .badge-blue { background:var(--blue); color:white; border-color:transparent }
+body .badge-warning,body .badge-red { border-color:#444; color:white; background:transparent }
+body .badge-warning::before,body .badge-red::before { content:""; width:5px; height:5px; border-radius:50%; background:var(--red) }
+.app-shell .pending-notice,.auth-page .pending-notice { background:#141415; color:#c7c7c7; border-color:#333 }
+.app-shell .pending-notice :is(svg,strong) { color:white }
+body .form-error,.toast-region .toast,.connection-notice { background:var(--panel); color:white; border:1px solid var(--line); border-left:3px solid var(--red) }
+.toast-region .toast-success,.toast-region .toast-info { border-left-color:var(--blue) }
+.workspace .workspace-footer { border-color:var(--line); color:var(--muted) }
+.app-shell .mobile-bottom-nav { background:#0b0b0c; border-color:var(--line) }
+.app-shell .mobile-bottom-nav a { color:#adadaf }
+.app-shell .mobile-bottom-nav a.active { color:white }
+.app-shell .mobile-bottom-nav a.active::before { background:var(--red) }
+.app-shell .mobile-bottom-nav a.active svg { color:var(--red) }
+.app-shell .operation-panel,.app-shell .production-panel,.app-shell .wallet-summary-item,.app-shell .operation-brief,.app-shell .plan-card,.app-shell .fleet-card { background:var(--panel); border-color:var(--line) }
+.app-shell .operation-stage,.app-shell .machine-console,.auth-art { background:#090909 url('/assets/studio/room.webp') 72% 55%/cover no-repeat }
+.app-shell .operation-stage .machine-halo,.app-shell .machine-console::before,.app-shell .machine-console::after { display:none }
+.app-shell :is(.machine-console,.operation-stage) .visuals-miner--hero { width:100%; height:100%; max-width:none; margin:0; filter:none; animation:none; pointer-events:auto; transform:none }
+.app-shell .machine-console .visuals-miner--hero { inset:0; position:absolute }
+.app-shell .machine-console .quantum-cipher-tag { pointer-events:none }
+.app-shell .operation-panel .operation-note { color:var(--muted) }
+.app-shell .button-active { background:var(--blue); color:white; border-color:transparent }
+.app-shell .machine-selector button.selected { color:white; background:#242424; border-color:#484848 }
+.app-shell .machine-selector button.selected>span { color:white }
+@media(max-width:760px){
+  .workspace .topbar { height:60px }
+  .workspace .demo-strip { padding:6px 16px; gap:8px }
+  .workspace .demo-strip>span { font-size:9px }
+  .workspace .demo-strip a { font-size:10px }
+}
+
+
+.app-shell .heading-dot { color:var(--red) }
+.app-shell .nav-link.active::before { background:var(--red) }
+.app-shell .mobile-bottom-nav a.active::after { background:var(--red) }
+.app-shell .operation-brief-next a { color:white }
+.app-shell .production-chart { --mint:var(--blue) }
+.app-shell .production-chart .chart-value strong { color:white }
+.app-shell .operation-stage .machine-stage-label { color:white; background:#111c; border-color:#333 }
+.app-shell .machine-console .visuals-miner--hero .studio-view,.app-shell .operation-stage .studio-view { overflow:hidden }
+.app-shell .ignition-status { background:#090909ed; border-color:#393939; color:white; --miner-accent:white }
+
+
+.auth-art .auth-art-copy { margin:55px 0 0; align-self:flex-start }
+.auth-art .auth-art-copy h1 { font:800 clamp(44px,5.8vw,103px)/.94 var(--display); letter-spacing:-.065em; margin:22px 0 0; text-transform:uppercase }
+.auth-art .auth-art-copy h1 span { color:var(--red) }
+.auth-art>.visuals-miner.visuals-miner--hero { height:clamp(265px,54svh,730px); max-width:100%; margin:4svh 0 0 }
+.auth-art .auth-art-bottom { font:10px var(--mono); text-transform:uppercase; letter-spacing:.1em; color:#eee }
+.auth-main .auth-form-wrap { width:min(100%,386px) }
+.auth-main .auth-form-wrap h2 { font:665 clamp(37px,3.3vw,56px)/1.03 var(--display); letter-spacing:-.055em; margin:17px 0 14px }
+.auth-main .auth-form-wrap .eyebrow { color:#ddd; font:10px var(--mono); letter-spacing:.12em }
+.auth-main .auth-form-wrap h2+p { color:var(--muted); font-size:14px }
+.auth-main .auth-mfa summary,.auth-main .forgot-link,.auth-main .auth-back,.auth-main .auth-switch { font-size:12px }
+.auth-main .auth-submit { font-weight:650; font-size:14px }
+@media(max-height:705px){
+  .auth-art .auth-art-copy { margin-top:66px }
+  .auth-art>.visuals-miner.visuals-miner--hero { height:44svh }
+  .auth-main .auth-form-wrap { margin-block:42px }
+}
+

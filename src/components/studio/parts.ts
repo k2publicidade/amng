@@ -1,0 +1,104 @@
+import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+export function place<G extends T.Object3D>(parent:T.Object3D, item:G, x=0,y=0,z=0) {
+  item.position.set(x,y,z);
+  parent.add(item);
+  return item;
+}
+
+export const group = (parent:T.Object3D,x=0,y=0,z=0) => place(parent,new T.Group(),x,y,z);
+
+export function tools() {
+  const dies = new Map<string,T.BufferGeometry>();
+  function die(key:string, make:()=>T.BufferGeometry){
+    if(!dies.has(key)) dies.set(key,make());
+    return dies.get(key)!;
+  }
+  const mesh = (p:T.Object3D,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0) => place(p,new T.Mesh(g,m),x,y,z);
+  function box(p:T.Object3D,m:T.Material,w:number,h:number,d:number,x:number,y:number,z:number,r=0){
+    const geom = r ? die('round'+[w,h,d,r],()=>new RoundedBoxGeometry(w,h,d,1,r))
+      : die('unit',()=>new T.BoxGeometry());
+    const item=mesh(p,geom,m,x,y,z);
+    if(!r) item.scale.set(w,h,d);
+    return item;
+  }
+  function disk(p:T.Object3D,m:T.Material,r:number,d:number,x:number,y:number,z:number,n=32){
+    const item=mesh(p,die('disc'+n,()=>new T.CylinderGeometry(1,1,1,n).rotateX(Math.PI/2)),m,x,y,z);
+    item.scale.set(r,r,d);
+    return item;
+  }
+  function ring(p:T.Object3D,m:T.Material,r:number,t:number,z:number,n=64){
+    return mesh(p,die('ring'+[r,t,n],()=>new T.TorusGeometry(r,t,6,n)),m,0,0,z);
+  }
+  function pipe(p:T.Object3D,m:T.Material,r:number,points:number[][]){
+    const path = new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)));
+    return mesh(p,new T.TubeGeometry(path,points.length*5,r,8,false),m);
+  }
+  function plate(p:T.Object3D,m:T.Material,w:number,h:number,x:number,y:number,z:number){
+    const item=mesh(p,die('plane',()=>new T.PlaneGeometry()),m,x,y,z);
+    item.scale.set(w,h,1);
+    return item;
+  }
+  function fanCase(p:T.Object3D,m:T.Material,seed=0){
+    const g=die('case'+seed,()=>{
+      const profile=new T.Shape();
+      const outline=[[-52,60],[52,60],[60,52],[60,-52],[52,-60],[-52,-60],[-60,-52],[-60,52]];
+      outline.forEach(([x,y],i)=>i ? profile.lineTo(x,y):profile.moveTo(x,y));
+      profile.closePath();
+      const hole=new T.Path();
+      hole.absarc(0,0,55,0,2*Math.PI,false);
+      profile.holes.push(hole);
+      const solid=new T.ExtrudeGeometry(profile,{depth:28,bevelSize:1.1,bevelThickness:1,bevelSegments:2,curveSegments:36}).translate(0,0,-28);
+      // Offsets the wear field, so neighbouring fans never share a stain.
+      solid.setAttribute('seed',new T.BufferAttribute(new Float32Array(solid.attributes.position.count).fill(seed),1));
+      return solid;
+    });
+    return mesh(p,g,m);
+  }
+  // A swept airfoil with radial twist, so the blade catches a moving highlight.
+  function blade(p:T.Object3D,m:T.Material,count:number){
+    const g=die('blade'+count,()=>{
+      const vertices:number[]=[], index:number[]=[];
+      const rows=12, cols=8;
+      for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
+        const t=j/rows, u=i/cols;
+        const a= .64*t*t + (u-.5)*(Math.PI*2/count)*(.95-.19*t+.21*Math.sin(t*Math.PI));
+        const r=13+39*t-4*t**6*(u*2-1)**4;
+        vertices.push(Math.sin(a)*r,Math.cos(a)*r,(u-.5)*(12+6*t)+Math.sin(Math.PI*u)*3);
+        if(!i||!j)continue;
+        const k=j*(cols+1)+i;
+        index.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
+      }
+      const b=new T.BufferGeometry();
+      b.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+      b.setIndex(index); b.computeVertexNormals();
+      return b;
+    });
+    return mesh(p,g,m);
+  }
+  const shared=(p:T.Object3D,key:string,make:()=>T.BufferGeometry,m:T.Material)=>mesh(p,die(key,make),m);
+  return {box,disk,ring,pipe,plate,fanCase,blade,mesh:shared};
+}
+
+// Only siblings with identical geometry and finish are batched. Moving parts
+// retain their local pivots and can articulate independently.
+export function batch(root:T.Group) {
+  const groups:T.Group[]=[];
+  root.traverse(child=>{if(child instanceof T.Group) groups.push(child)});
+  for(const parent of groups){
+    const buckets=new Map<string,T.Mesh[]>();
+    for(const child of parent.children){
+      if(!(child instanceof T.Mesh) || child instanceof T.InstancedMesh) continue;
+      const key=child.geometry.uuid+child.material.uuid;
+      if(!buckets.has(key)) buckets.set(key,[]);
+      buckets.get(key)!.push(child);
+    }
+    for(const set of buckets.values()){
+      if(set.length<2) continue;
+      const pack=new T.InstancedMesh(set[0].geometry,set[0].material,set.length);
+      set.forEach((mesh,i)=>{mesh.updateMatrix(); pack.setMatrixAt(i,mesh.matrix); parent.remove(mesh)});
+      parent.add(pack);
+    }
+  }
+}

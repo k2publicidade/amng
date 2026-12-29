@@ -1,12 +1,6 @@
-/** Visual identity from the owner's off/on machine reference. */
+/** Brand accents are independent of currencies and contract state. */
 export const MINER_ACCENTS: Readonly<Record<string, string>> = Object.freeze({
-  sc: '#39D8B8',
-  etc: '#7DE52F',
-  ckb: '#FF9D23',
-  kda: '#248CFF',
-  alph: '#14D8DD',
-  doge: '#FFD24A',
-  btc: '#CFE9FF',
+  sc: '#234CF2', etc: '#234CF2', ckb: '#234CF2', kda: '#234CF2',
+  alph: '#234CF2', doge: '#234CF2', btc: '#234CF2',
 });
-
-export const minerAccent = (planId: string) => MINER_ACCENTS[planId] ?? '#8EBADA';
+export const minerAccent = (planId: string) => MINER_ACCENTS[planId] ?? '#234CF2';
