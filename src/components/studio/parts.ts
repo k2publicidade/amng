@@ -32,8 +32,8 @@ export function tools() {
     return mesh(p,die('ring'+[r,t,n],()=>new T.TorusGeometry(r,t,6,n)),m,0,0,z);
   }
   function pipe(p:T.Object3D,m:T.Material,r:number,points:number[][]){
-    const path = new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)));
-    return mesh(p,new T.TubeGeometry(path,points.length*5,r,8,false),m);
+    const path = new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(x,y,z)),false,'centripetal');
+    return mesh(p,new T.TubeGeometry(path,points.length*7,r,9,false),m);
   }
   function plate(p:T.Object3D,m:T.Material,w:number,h:number,x:number,y:number,z:number){
     const item=mesh(p,die('plane',()=>new T.PlaneGeometry()),m,x,y,z);

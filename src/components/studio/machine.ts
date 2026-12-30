@@ -1,14 +1,24 @@
 import * as T from 'three';
 import { floorShadow, models, type ModelId } from './catalog';
+import { fills, ignitions } from './ignition';
 import { badge, blue, bounce, grain, grille, rolledSheet, label, portLabels, red, ringGlow } from './finish';
-import { airborne, emitterGlow, floorMirror, floorSize, haze, hazeCone, litBlades, ringLeds, occlusionMaps, passes, rotorSheen, sweptBlades, wearMap, weather } from './realism';
+import { airborne, emitterGlow, floorMirror, floorSize, haze, hazeCone, litBlades, occlusionMaps, ringLeds, ringSweep, passes, rotorSheen, sweptBlades, wearMap, weather } from './realism';
 import { group, batch, tools, place } from './parts';
 
 /** Everything that changes from one frame to the next. */
 export type Pose={
-  power:number; rpm:number; rocker:number; expand:number; spin:number; elapsed:number;
-  /** Seconds since the supply was energised. Drives the LED start-up. */ since:number;
+  active:boolean; power:number; rocker:number; expand:number; elapsed:number; dt:number;
+  /** Seconds since the start-up began: 99 when already running, -1 when off. */ since:number;
+  /** Length of the start-up in seconds. */ length:number;
   motion:boolean;
+};
+/** One intake with everything that turns or glows together with it. */
+type Rig={
+  at:number; pace:number; rpm:number; angle:number;
+  tips:{value:number}; state:{value:T.Vector3};
+  carbon:T.MeshStandardMaterial; shutter:T.MeshStandardMaterial; smear:T.MeshStandardMaterial;
+  streak:T.MeshBasicMaterial; glare:T.MeshBasicMaterial; light:T.MeshStandardMaterial;
+  rotors:T.Group[]; trails:T.Group[]; discs:T.Mesh[]; y:number;
 };
 // A discharge lamp striking: two false starts, then a steady rise.
 /** How far the opened machine rises off the floor, in millimetres. */
@@ -33,8 +43,10 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const socket=metal('#0d0d0e',0,.86);
   const jacket=weather(metal('#29292a',0,.6),worn,{tone:.1,rough:.12,bump:.05,grain:22});
   const pcb=weather(metal('#191c24',0,.5),worn,{tone:.16,rough:.12,bump:.05,grain:28});
-  const alloy=metal(dark?'#666666':id==='sc'?'#e3e3e3':'#b6b7b9',.9,.36);
+  const alloy=metal(dark?'#666666':id==='sc'?'#bcbcbd':'#b6b7b9',.9,.36);
   const brushed=alloy.clone();
+  // Seen from behind, the bare lid faces the brightest softbox of the studio.
+  alloy.envMapIntensity=id==='sc'?.6:.88;
   brushed.map=rolledSheet();
   brushed.bumpMap=v; brushed.bumpScale=.049; brushed.roughnessMap=v;
   brushed.roughness=.49;
@@ -48,14 +60,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const fins=weather(metal('#77797c',.9,.46),worn,{tone:.09,rough:.12,bump:0,grain:34});
   const polymer=weather(metal('#262627',0,.54),worn,{tone:.12,rough:.11,bump:.08,grain:36,scratch:.08});
   const rubber=weather(metal('#171718',0,.88),worn,{tone:.12,rough:.07,bump:.06,grain:26});
-  const ringLight={value:0};
-  const carbon=litBlades(metal('#262627',.04,.44),ringLight);
-  carbon.side=T.DoubleSide; carbon.transparent=true;
-  const shutter=litBlades(metal('#262627',.04,.44),ringLight);
-  shutter.side=T.DoubleSide; shutter.transparent=true; shutter.depthWrite=false;
   const swept=sweptBlades(blades), sheen=rotorSheen();
-  const smear=new T.MeshStandardMaterial({map:swept,transparent:true,depthWrite:false,roughness:.72,metalness:0,envMapIntensity:.6,color:'#a8a8a8',opacity:0});
-  const streak=new T.MeshBasicMaterial({map:sheen,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
   const air=haze();
   const stripe=metal(red,.24,.38);
   const cord=metal(blue,.22,.44);
@@ -79,12 +84,24 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const lamp=metal('#1c1c1d',.2,.4);
   lamp.emissive.set(blue);
   const glow=ringGlow();
-  const glare=new T.MeshBasicMaterial({map:glow,color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
   const reflect=new T.MeshBasicMaterial({map:bounce(),color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
-  const rotors:T.Group[]=[];
-  const trails:T.Group[]=[];
-  const intakeLights:T.MeshStandardMaterial[]=[];
-  const smears:T.Mesh[]=[];
+  const score=ignitions[id];
+  const rigs:Rig[]=[];
+  function rig(at:number,pace:number):Rig{
+    const tips={value:0}, state={value:new T.Vector3(fills[score.fill],0,0)};
+    const carbon=litBlades(metal('#262627',.04,.44),tips);
+    carbon.side=T.DoubleSide; carbon.transparent=true;
+    const shutter=litBlades(metal('#262627',.04,.44),tips);
+    shutter.side=T.DoubleSide; shutter.transparent=true; shutter.depthWrite=false;
+    const smear=new T.MeshStandardMaterial({map:swept,transparent:true,depthWrite:false,roughness:.72,metalness:0,envMapIntensity:.6,color:'#a8a8a8',opacity:0});
+    const streak=new T.MeshBasicMaterial({map:sheen,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
+    const glare=new T.MeshBasicMaterial({map:glow,color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0});
+    const light=metal('#1c1c1d',.1,.4);
+    light.emissive.set(blue); light.emissiveMap=leds; ringSweep(light,state);
+    const made={at,pace,rpm:0,angle:rigs.length*1.27,tips,state,carbon,shutter,smear,streak,glare,light,rotors:[],trails:[],discs:[],y:0};
+    rigs.push(made);
+    return made;
+  }
   const layers:{node:T.Group,base:T.Vector3,delta:T.Vector3,at:number,tilt:number,turn:number}[]=[];
   // `at` staggers the exploded view the way a technician would open the case.
   function layer(parent:T.Group,x:number,y:number,z:number,dx:number,dy:number,dz:number,at=0,tilt=0){
@@ -103,12 +120,12 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     disk(parent,graphite,r*.52,.35,x,y,z+2,6);
   }
 
-  function fan(parent:T.Group,x:number,y:number,z:number,size:number,mini=false,back=false,unlit=false){
+  function fan(parent:T.Group,x:number,y:number,z:number,size:number,own:Rig,mini=false,back=false,unlit=false){
     const unit=group(parent,x,y,z);
     if(back) unit.rotation.y=Math.PI;
     unit.scale.setScalar(size/124);
     const shell=unlit ? rubber : id==='sc' ? alloy : mini ? graphite : polymer;
-    fanCase(unit,shell,mini?0:rotors.length);
+    fanCase(unit,shell,mini?0:rigs.indexOf(own)+(back?5:0));
     // A rear spider supports the axle but leaves the intake open.
     if(mini)disk(unit,rubber,56,1,0,0,-28);
     else{
@@ -121,9 +138,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       }
     }
     ring(unit,edge,55,.95,.7);
-    const light=mini||back?led:led.clone();
-    if(!back&&!mini)intakeLights.push(light);
-    ring(unit,light,52.5,2.1,-1.4);
+    ring(unit,own.light,52.5,2.1,-1.4);
     const rotor=group(unit,0,0,-14);
     for(const side of [-1,1]) {
       for(const sign of [-1,1]){
@@ -131,13 +146,13 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
         box(unit,graphite,1.4,18,1,side*56,sign*32,1);
       }
     }
-    rotors.push(rotor);
+    own.rotors.push(rotor);
     const count=mini?7:blades;
-    for(let k=0;k<count;k++) blade(rotor,carbon,count).rotation.z=k*Math.PI*2/count;
+    for(let k=0;k<count;k++) blade(rotor,own.carbon,count).rotation.z=k*Math.PI*2/count;
     if(!back&&!unlit&&passes.blur){
-      const disc=plate(unit,smear,106,106,0,0,-8.6);
-      disc.renderOrder=2; smears.push(disc);
-      plate(unit,streak,106,106,0,0,-8.2).renderOrder=3;
+      const disc=plate(unit,own.smear,106,106,0,0,-8.6);
+      disc.renderOrder=2; own.discs.push(disc);
+      plate(unit,own.streak,106,106,0,0,-8.2).renderOrder=3;
     }
     if(!mini&&!back){
       if(passes.volume){
@@ -147,8 +162,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       // Blade positions sampled inside the open-shutter interval.
       for(let i=0;i<4;i++){
         const ghost=group(rotor);
-        for(let k=0;k<count;k++) blade(ghost,shutter,count).rotation.z=k*Math.PI*2/count;
-        trails.push(ghost);
+        for(let k=0;k<count;k++) blade(ghost,own.shutter,count).rotation.z=k*Math.PI*2/count;
+        own.trails.push(ghost);
       }
     }
     disk(unit,polymer,17,18,0,0,-10,48);
@@ -163,7 +178,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     }
     for(let i=0;i<(mini?4:6);i++) ring(guard,mini?edge:wire,17+i*(mini?11.8:7.25),mini?1.5:.95,6,mini?36:80);
     // Light spill lies on the intake plane, so perspective keeps it in the case.
-    if(!back)plate(unit,glare,150,150,0,0,1.5).renderOrder=4;
+    if(!back)plate(unit,own.glare,150,150,0,0,1.5).renderOrder=4;
   }
   // Front intake and rear exhaust detach independently from the control deck.
   
@@ -186,8 +201,10 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   shade(face,seam,w-4,26,0,h/2-cap-14,2.35);
   for(let i=0;i<fans;i++){
     const y=bottom+2+pitch*(i+.5);
-    fan(face,0,y,0,Math.min(w-3,pitch-1));
-    fan(exhaust,0,y,0,Math.min(w-3,pitch-1),false,true);
+    const own=rig(score.fans[i],1);
+    own.y=y;
+    fan(face,0,y,0,Math.min(w-3,pitch-1),own);
+    fan(exhaust,0,y,0,Math.min(w-3,pitch-1),own,false,true);
   }
   if(id==='etc'){
     // Anodised mesh door and a raised seam on the silent rack enclosure.
@@ -200,8 +217,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     const bridge=layer(frame,0,top-cap+1,front-offset/2,0,42,0,.05,.03);
     box(bridge,alloy,w,3,offset,0,0,0,1);
     for(const side of [-1,1]){
-      box(bridge,edge,5,4,offset,side*w*.35,3.5,0,.6);
-      box(bridge,alloy,4,1,offset,side*w*.35,5.5,0,.4);
+      box(bridge,edge,5,1.6,offset-34,side*w*.35,2,14,.5);
     }
   }
   const deck=front-offset;
@@ -251,10 +267,10 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     box(plug,edge,2,10,11,-4,0,0,.6);
     for(let i=-1;i<=1;i++)box(plug,graphite,1.2,9.7,10,1+i*2.1,0,0,.4);
     for(let j=0;j<4;j++){
-    const a=w*.4+j*2-3, end=front-35-j*.9;
-    pipe(controller,[jacket,stripe,cord,jacket][j],1.35,[
-      [a,1,deck+4],[a+7,1,deck+10+j],[w*.5+6+j*2,-6,deck+11+j],
-      [w*.5+10+j*2,-26,front-12],[w*.5+8+j*2,-55,end],[w*.5+5,-48-cap/2,end]
+    const a=w*.4+j*2.3-3.4, end=front-34-j*3.1;
+    pipe(controller,[jacket,stripe,cord,jacket][j],1.5,[
+      [a,1,deck+4],[a+5,.5,deck+13+j*1.4],[w*.5+5+j*2.6,-9-j,deck+13],
+      [w*.5+9+j*1.6,-29,(deck+13+end)/2],[w*.5+7,-40-cap/2,end]
     ]);
     }
   }
@@ -283,6 +299,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     side.rotation.y=sign*Math.PI/2;
     box(side,alloy,bodyDepth,bh-6,3.5,0,1,0,1.35);
     plate(side,brushed,bodyDepth-3,bh-10,0,1,1.79);
+    // Gasket between lid and sheet: no light leaks through the joint.
+    box(side,rubber,bodyDepth+2,4.4,6,0,bh/2-1.2,1.1,.6);
     // Lid overhang, the fold at the foot, and both vertical returns.
     if(!psu||sign<0){
       shade(side,seam,bodyDepth-4,34,0,bh/2-20,1.86);
@@ -393,12 +411,13 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       box(supply,graphite,psu-8,4,34,0,bottom,side*(length/2-23),1.2);
       box(supply,rubber,psu-13,8,31,0,bottom-6,side*(length/2-23),2);
     }
+    const fansOn=id==='ckb'||id==='kda'?3:2;
+    const small=Array.from({length:fansOn},(_,i)=>rig(score.supply?.[i]??score.fans[0],1.3));
     for(const s of [-1,1]){
       const bezel=group(supply,0,0,s*length/2);
       if(s<0)bezel.rotation.y=Math.PI;
       box(bezel,graphite,psu-3,h-6,4,0,0,2,1.6);
-      const n=id==='ckb'||id==='kda'?3:2;
-      for(let i=0;i<n;i++) fan(bezel,0,top-64-i*(h-146)/(n-1),20,psu-8,true,false,s<0);
+      for(let i=0;i<fansOn;i++) fan(bezel,0,top-64-i*(h-146)/(fansOn-1),20,psu-8,small[i],true,false,s<0);
       for(let j=0;j<5;j++)box(bezel,rubber,psu-20,2,1,0,top-12-j*4,4);
       box(bezel,rubber,35,24,4,0,bottom+26,5,2);
       box(bezel,edge,28,18,1,0,bottom+26,7,1);
@@ -433,14 +452,14 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   floor.add(mirror);
   plate(floor,reflect,w*2.45,165,-psu/2,-front+4,.4).renderOrder=-1;
   // Upper right lamp of the room, close enough to fall off along the side sheet.
-  place(frame,new T.PointLight(0xffffff,330000,1100),w*.5+psu+300,h*.86,-d*.7);
+  place(frame,new T.PointLight(0xffffff,215000*(h/296)**2.6,1100),w*.5+psu+300,h*.86,-d*.7);
   const spill=place(frame,new T.PointLight(blue,0,250),0,-h*.1,front+74);
   const dust=airborne(id,Array.from({length:fans},(_,i)=>bottom+2+pitch*(i+.5)),Math.min(w-3,pitch-1));
   dust.visible=false;
   root.add(dust);
   batch(root);
   const textures=new Set<T.Texture>([v,worn,print.map!,logo.map!,glow,cast,swept,sheen,shades.strip,shades.spot,shades.wash,leds,glowSpot]);
-  const materials=new Set<T.Material>([cord,alloy,glare,shutter,air,smear,streak,seam,pocket,mirrorFinish,grip,linkGlow,runGlow,redWash]);
+  const materials=new Set<T.Material>([cord,alloy,air,seam,pocket,mirrorFinish,grip,linkGlow,runGlow,redWash]);
   const geometries=new Set<T.BufferGeometry>([dust.geometry]);
   materials.add(dust.material);
   root.traverse(child=>{
@@ -450,8 +469,9 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       if(child instanceof T.Mesh){
         geometries.add(child.geometry);
         child.receiveShadow=child.material.isMeshStandardMaterial && !child.material.transparent;
-        child.castShadow=child.receiveShadow && child.material!==carbon && child.material!==brushed;
-        if(child.material===print||child.material===carbon)child.receiveShadow=true;
+        const blades=rigs.some(r=>r.carbon===child.material);
+        child.castShadow=child.receiveShadow && child.material!==brushed;
+        if(child.material===print||blades)child.receiveShadow=true;
       }
     }
   });
@@ -463,36 +483,54 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   return {
     root, spec, rocker, markers,
     floor, mirror, dust,
-    update({power,rpm,rocker:lever,expand,spin,elapsed,since,motion}:Pose){
+    /** Average speed of the rotors, 0 to 1. */ rpm:0,
+    update(pose:Pose){
+      const {active,power,rocker:lever,expand,elapsed,dt,since,length,motion}=pose;
       chips.visible=expand>.002||offset>0;
       for(const panel of baffles)panel.visible=expand<.002;
       rocker.rotation.x=.32-lever*.64;
-      led.emissiveIntensity=power*.92*strike(since-.12);
-      let ring=0;
-      intakeLights.forEach((light,i)=>{
-        const level=power*strike(since-.08-i*.24);
-        light.emissiveIntensity=1.12*level;
-        ring+=level/intakeLights.length;
+      led.emissiveIntensity=power*.92*strike(since-score.power*length-.1);
+      let ring=0, height=0, speed=0;
+      rigs.forEach((own,i)=>{
+        const s=since-own.at*length;
+        // Light: strikes like a lamp, or travels around the ring and lands with a pulse.
+        const raw=T.MathUtils.clamp(s/score.fillTime,0,1), filled=score.fill==='strike'?1:raw*raw*(3-2*raw);
+        const level=power*(score.fill==='strike'?strike(s):T.MathUtils.smoothstep(s,0,.05));
+        const landing=s>score.fillTime&&s<9?Math.exp((score.fillTime-s)*4.2):0;
+        const amount=level*(score.fill==='strike'?1:.12+.88*filled);
+        own.state.value.y=filled; own.state.value.z=elapsed*2.3%1;
+        own.light.emissiveIntensity=1.12*level;
+        own.tips.value=amount;
+        own.glare.opacity=amount*(.36+.3*landing);
+        if(i<fans){ring+=amount*(1+.45*landing)/fans;height+=amount*own.y;}
+        // Rotor: its own start, overshoot and coast.
+        const demand=active&&s>.03?1+score.kick*T.MathUtils.smoothstep(s,.25,.8)*(1-T.MathUtils.smoothstep(s,1.2,2.1)):0;
+        const lag=demand>own.rpm?score.spin*(own.pace>1?.7:1):1.15+i*.13;
+        if(!motion||since>50&&own.rpm===0)own.rpm=demand;
+        else own.rpm+=(demand-own.rpm)*(1-Math.exp(-dt/lag));
+        if(!demand&&own.rpm<.004)own.rpm=0;
+        if(motion)own.angle-=own.rpm*own.pace*17*dt;
+        speed+=own.rpm/rigs.length;
+        // Shutter open for 1/48 s: ghosts, then a continuous swept disc.
+        const swing=passes.blur?own.rpm*own.pace*.354:0;
+        const smooth=T.MathUtils.smoothstep(swing,.06,.34);
+        own.carbon.opacity=1-.66*smooth; own.carbon.depthWrite=smooth<.3;
+        own.shutter.opacity=.3*Math.min(1,swing*6);
+        own.trails.forEach((trail,n)=>{
+          trail.visible=own.shutter.opacity>.01;
+          trail.rotation.z=[-.5,-.25,.25,.5][n%4]*swing;
+        });
+        own.smear.opacity=smooth*.4; own.streak.opacity=.1*smooth;
+        own.discs.forEach(disc=>{disc.visible=smooth>.004;disc.rotation.z=own.angle*.11+i*1.9});
+        own.rotors.forEach((rotor,n)=>{rotor.rotation.z=own.angle*(1+n*.02)+n*.8});
       });
-      ringLight.value=ring;
-      // Shutter open for 1/48 s: ghosts, then a continuous swept disc.
-      const swing=passes.blur?rpm*.354:0;
-      const smooth=T.MathUtils.smoothstep(swing,.06,.34);
-      carbon.opacity=1-.66*smooth; carbon.depthWrite=smooth<.3;
-      shutter.opacity=.3*Math.min(1,swing*6);
-      trails.forEach((trail,i)=>{
-        trail.visible=shutter.opacity>.01;
-        trail.rotation.z=[-.5,-.25,.25,.5][i%4]*swing;
-      });
-      smear.opacity=smooth*.4; streak.opacity=.1*smooth;
-      smears.forEach((disc,i)=>{disc.visible=smooth>.004;disc.rotation.z=-spin*.11+i*1.9});
+      this.rpm=speed;
       // Network traffic is irregular; the run light is not.
       const busy=motion&&Math.sin(Math.floor(elapsed*11)*127.1)*43758.5453;
       const packet=busy===false?1:busy-Math.floor(busy)>.3?1:.16;
-      indicator.emissiveIntensity=power*strike(since-.02)*packet;
-      lamp.emissiveIntensity=power*1.05*T.MathUtils.smoothstep(since,1.5,1.62);
+      indicator.emissiveIntensity=power*strike(since-score.power*length)*packet;
+      lamp.emissiveIntensity=power*1.05*T.MathUtils.smoothstep(since-Math.max(...score.fans,...score.supply??[])*length,.5,.6);
       linkGlow.opacity=indicator.emissiveIntensity*.8; runGlow.opacity=lamp.emissiveIntensity*.95;
-      glare.opacity=ring*.36;
       air.uniforms.power.value=ring*(1-expand);
       contact.opacity=grounded?1-glide(expand)*.28:0;
       // Lifted, spread out parts share a wider and softer shadow.
@@ -500,9 +538,11 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       grip.opacity=Math.max(0,1-expand*6);
       reflect.opacity=ring*.3*(1-expand);
       spill.intensity=ring*17500;
-      rotors.forEach((rotor,i)=>{rotor.rotation.z=spin*(1+i*.023)+i*1.27});
+      // The glow rises or falls through the case with the intakes that are lit.
+      const lit=rigs.slice(0,fans).reduce((sum,own)=>sum+own.tips.value,0);
+      if(lit>.01)spill.position.y=height/lit*.9;
       // The case answers when the rotors cross its natural frequency.
-      const shake=motion?Math.exp(-(((rpm-.42)/.15)**2))*.34:0;
+      const shake=motion?Math.exp(-(((speed-.42)/.15)**2))*.34*score.shake:0;
       frame.position.x=-psu/2+Math.sin(elapsed*151)*shake;
       // Opened, the parts hover: clear the floor so shadow and reflection hold.
       frame.position.y=Math.sin(elapsed*197+1)*shake*.45+glide(expand)*exploded;
