@@ -49,9 +49,9 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   alloy.envMapIntensity=id==='sc'?.6:.88;
   brushed.map=rolledSheet();
   brushed.bumpMap=v; brushed.bumpScale=.049; brushed.roughnessMap=v;
-  brushed.roughness=.49;
+  brushed.roughness=.4;
   brushed.envMapIntensity=.86;
-  weather(brushed,worn,{tone:.028,rough:.04,bump:0,scratch:.09});
+  weather(brushed,worn,{tone:.05,rough:.13,bump:0,scratch:.2});
   alloy.roughnessMap=v; alloy.bumpMap=v; alloy.bumpScale=.024;
   weather(alloy,worn,{tone:.016,rough:.03,bump:0,scratch:.09});
   // Narrow ribs: a wide, even highlight survives at a few pixels, grain does not.
@@ -59,7 +59,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const edge=weather(metal('#747576',1,.27),worn,{tone:.08,rough:.13,bump:0});
   // Powder coat: orange peel over folded steel.
   const graphite=weather(metal('#333334',.25,.47),worn,{tone:.12,rough:.1,bump:.07,grain:44,scratch:.12});
-  const fins=weather(metal('#77797c',.9,.46),worn,{tone:.09,rough:.12,bump:0,grain:34});
+  const fins=weather(metal('#66686b',.92,.42),worn,{tone:.05,rough:.12,bump:0,grain:34});
   const polymer=weather(metal('#262627',0,.54),worn,{tone:.12,rough:.11,bump:.08,grain:36,scratch:.08});
   const rubber=weather(metal('#171718',0,.88),worn,{tone:.12,rough:.07,bump:.06,grain:26});
   const swept=sweptBlades(blades), sheen=rotorSheen();
@@ -331,7 +331,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     if(sign>0&&!psu)plate(side,redWash,bodyDepth-3,bh*.52,0,-bh*.24,3.3);
     if(sign>0 && id!=='sc' && id!=='etc') {
       const inlet=group(side,bodyDepth/-2+6,bh/2-48,1.75);
-      plate(inlet,pocket,34,62,2,-8,.12);
+      plate(inlet,pocket,38,66,-3,-14,.12);plate(inlet,pocket,22,44,-1,-11,.16);
       box(inlet,edge,12.4,34,1.5,0,-9.5,.5,.6);
       for(const [y,t] of [[-13.4,11],[-3.8,1.6]])box(inlet,polymer,11.8,t,11.6,0,y,6.4,.7);
       for(const s of [-1,1])box(inlet,polymer,1.2,9,11.6,s*5.4,-8,6.4,.4);
@@ -371,9 +371,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
         box(board,graphite,8,32,34,5,y,z);
         box(board,steel,2,24,26,9,y,z);
       }
-      for(let j=0;j<7;j++){
-        box(board,j===0||j===6?edge:fins,18,1.35,bodyDepth-16,18,y-14+j*4.6,0);
-      }
+      // Six deep fins: the gaps stay dark and hold together at a few pixels.
+      for(let j=0;j<6;j++)box(board,fins,18,1.7,bodyDepth-16-(j===0||j===5?0:3),18,y-13.5+j*5.4,0);
       box(board,graphite,2,34,bodyDepth-16,9,y,0);
       for(let j=0;j<7;j++){
         box(board,polymer,2.8,16,14,-2.4,y,j*30-90);
