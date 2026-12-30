@@ -72,9 +72,9 @@ export function tools() {
       const rows=12, cols=8;
       for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
         const t=j/rows, u=i/cols;
-        const a= .64*t*t + (u-.5)*(Math.PI*2/count)*(.95-.19*t+.21*Math.sin(t*Math.PI));
+        const a= .64*t*t + (u-.5)*(Math.PI*2/count)*(.56+.10*t+.10*Math.sin(t*Math.PI));
         const r=13+39*t-4*t**6*(u*2-1)**4;
-        vertices.push(Math.sin(a)*r,Math.cos(a)*r,(u-.5)*(12+6*t)+Math.sin(Math.PI*u)*3);
+        vertices.push(Math.sin(a)*r,Math.cos(a)*r,(u-.5)*(3+2*t)+Math.sin(Math.PI*u)*2.2);
         if(!i||!j)continue;
         const k=j*(cols+1)+i;
         index.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);

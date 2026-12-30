@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { floorShadow, models, type ModelId } from './catalog';
 import { fills, ignitions } from './ignition';
-import { badge, blue, bounce, grain, grille, rolledSheet, label, portLabels, red, ringGlow } from './finish';
+import { badge, blue, bounce, grain, grille, rolledSheet, label, portLabels, red, ratingLabel, ringGlow } from './finish';
 import { airborne, emitterGlow, floorMirror, floorSize, haze, hazeCone, litBlades, occlusionMaps, ringLeds, ringSweep, passes, rotorSheen, sweptBlades, wearMap, weather } from './realism';
 import { group, batch, tools, place } from './parts';
 
@@ -39,7 +39,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const metal=(color:string,metalness=.8,roughness=.32)=>new T.MeshStandardMaterial({color,metalness,roughness});
   // Each material keeps its own roughness band: chrome, satin, moulded, rubber.
   const steel=weather(metal('#a7a8aa',1,.34),worn,{tone:.05,rough:.12,bump:0});
-  const wire=weather(metal('#8b8c8e',1,.33),worn,{tone:.07,rough:.17,bump:0,grain:30});
+  const wire=weather(metal('#2b2b2d',.6,.38),worn,{tone:.07,rough:.17,bump:0,grain:30});
   const socket=metal('#0d0d0e',0,.86);
   const jacket=weather(metal('#29292a',0,.6),worn,{tone:.1,rough:.12,bump:.05,grain:22});
   const pcb=weather(metal('#191c24',0,.5),worn,{tone:.16,rough:.12,bump:.05,grain:28});
@@ -87,6 +87,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const pocket=new T.MeshBasicMaterial({map:shades.spot,color:0x000000,transparent:true,depthWrite:false});
   const labelDepth=psu ? (d-offset-42)*.95 : (d-62)*.98;
   const print=ink(label(id,dark,labelDepth/(psu?h-9:h-cap-8)));
+  const rating=ink(ratingLabel(id)); rating.color.set('#8d8e90');
   const logo=silk(badge());
   const led=metal('#1c1c1d',.1,.4);
   led.emissive.set(blue);
@@ -96,8 +97,14 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   indicator.emissive.set(red);
   const lamp=metal('#1c1c1d',.2,.4);
   lamp.emissive.set(blue);
+  const gold=metal('#b98f3e',1,.3);
+  const sleeve=metal('#1b1b1d',.05,.62);
+  // Raised enamel bars of the emblem: they have a thickness, so they shade and shine like parts.
+  const enamel=metal(red,.05,.3), enamelBlue=metal(blue,.05,.3);
   const glow=ringGlow();
   const reflect=new T.MeshBasicMaterial({map:bounce(),color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+  // Names travel with the geometry to Blender (scripts/studio/export.html).
+  for(const [name,material] of Object.entries({steel,gold,sleeve,enamel,enamelBlue,wire,socket,jacket,pcb,alloy,brushed,lid,rail,edge,graphite,satin,gloss,louvre,hood,well,fins,polymer,rubber,stripe,cord,print,logo,rating,led,indicator,lamp,seam,falloff,redWash,pocket,air,reflect}))material.name=name;
   const score=ignitions[id];
   const rigs:Rig[]=[];
   function rig(at:number,pace:number):Rig{
@@ -111,6 +118,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     const glare=new T.MeshBasicMaterial({map:glow,color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0});
     const light=metal('#1c1c1d',.1,.4);
     light.emissive.set(blue); light.emissiveMap=leds; ringSweep(light,state);
+    Object.entries({carbon,shutter,smear,streak,glare,light}).forEach(([name,m])=>{m.name=name});
     const made={at,pace,rpm:0,angle:rigs.length*1.27,tips,state,carbon,shutter,smear,streak,glare,light,rotors:[],trails:[],discs:[],y:0};
     rigs.push(made);
     return made;
@@ -129,8 +137,10 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   function bolt(parent:T.Group,x:number,y:number,z:number,r=3.6){
     shade(parent,pocket,r*4.6,r*4.6,x+r*.18,y-r*.3,z+.12);
     disk(parent,rubber,r*1.24,.9,x,y,z,16);
-    nut(parent,steel,r,1.8,x,y,z+1);
-    disk(parent,graphite,r*.52,.35,x,y,z+2,6);
+    const lean=(k:number)=>(Math.sin(x*12.9+y*78.2+z*3.1+k)*43758.5%1)*.075;
+    const head=group(parent,x,y,z); head.rotation.set(lean(1),lean(2),(x*1.7+y*2.3+z)%1.05);
+    nut(head,steel,r,1.8,0,0,1);
+    disk(head,graphite,r*.52,.35,0,0,2,6);
   }
 
   function fan(parent:T.Group,x:number,y:number,z:number,size:number,own:Rig,mini=false,back=false,unlit=false){
@@ -151,14 +161,16 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       }
     }
     ring(unit,edge,55,.95,.7);
-    ring(unit,own.light,52.5,2.1,-1.4);
-    const rotor=group(unit,0,0,-14);
-    for(const side of [-1,1]) {
-      for(const sign of [-1,1]){
-        box(unit,edge,12,1.1,1.8,side*34,sign*56,1,.4);
-        box(unit,graphite,1.4,18,1,side*56,sign*32,1);
+    ring(unit,own.light,53.2,1.35,-.5);
+    if(!mini&&!back){
+      // Moulded frame: corner pads, a stepped lip and stiffening ribs between them.
+      for(const sx of [-1,1])for(const sy of [-1,1]){
+        disk(unit,polymer,10,1.6,sx*51.2,sy*51.2,.9,48);
+        disk(unit,rubber,8,.5,sx*51.2,sy*51.2,1.8,48);
       }
+      ring(unit,shell,57,.8,.9);
     }
+    const rotor=group(unit,0,0,-14);
     own.rotors.push(rotor);
     const count=mini?7:blades;
     for(let k=0;k<count;k++) blade(rotor,own.carbon,count).rotation.z=k*Math.PI*2/count;
@@ -185,15 +197,21 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     const guard=group(unit);
     // Badge clipped into the inner ring of the grille: it stays put, the rotor turns behind it.
     if(!back){
-      disk(guard,gloss,16.6,3.2,0,0,5.4,48);
-      plate(guard,logo,17,17,0,0,7.12).renderOrder=5;
+      disk(guard,gloss,16.6,3.2,0,0,7.6,48);
+      if(mini)plate(guard,logo,17,17,0,0,9.32).renderOrder=5;
+      else for(let i=0;i<4;i++){
+        box(guard,enamelBlue,1.75,1.85,.8,-5.3,4.8-i*3.12,9.4,.25);
+        box(guard,enamel,10.5,1.85,.8,1,4.8-i*3.12,9.4,.25);
+      }
+      guard.rotation.z=(rigs.indexOf(own)%2?-1:1)*.009;
     }
     for(const sign of [-1,1]) for(const side of [-1,1]){
       const u=sign*52, t=side*52;
-      bolt(guard,u,t,2,4);
-      pipe(guard,edge,1.25,[[u,t,2],[u*.83,t*.83,5],[u*.68,t*.7,6],[u*.28,t*.28,6],[sign*12,side*13,6]]);
+      bolt(guard,u,t,back?2:3.4,3.7);
+      if(!mini&&!back){const eye=group(guard,u,t,2.7); ring(eye,wire,4.7,1.2,0,28);}
+      pipe(guard,wire,1.25,[[u*.93,t*.93,2.8],[u*.86,t*.86,5],[u*.76,t*.76,6.3],[u*.46,t*.46,6.4],[u*.2,t*.2,6.4]]);
     }
-    for(let i=0;i<(mini?4:6);i++) ring(guard,mini?edge:wire,17+i*(mini?11.8:7.25),mini?1.5:.95,6,mini?36:80);
+    for(let i=0;i<(mini?4:6);i++) ring(guard,wire,17+i*(mini?11.8:7.25),mini?1.5:.95,mini?6:4.6,mini?36:80);
     // Light spill lies on the intake plane, so perspective keeps it in the case.
     if(!back)plate(unit,own.glare,150,150,0,0,1.5).renderOrder=4;
   }
@@ -249,7 +267,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   box(panel,rubber,19,17,4,-56,2,2,1.6);
   const rocker=group(panel,-56,2,4);
   // Pressed, it tips into the key light: a deep satin red stays red there.
-  const keycap=metal('#c4081d',0,.62); keycap.envMapIntensity=.45;
+  const keycap=metal('#c4081d',0,.62); keycap.envMapIntensity=.45; keycap.name='keycap';
   box(rocker,keycap,15,14,4,0,0,0,1);
   box(rocker,steel,1,4,.35,0,3,2.1);
   const zero=group(rocker,0,-3,2.2);
@@ -267,7 +285,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   box(jack,edge,7,.55,5,0,7.1,2,.2);
   box(jack,polymer,16,2,2,0,-5.6,1);
   for(let i=0;i<8;i++){
-    box(jack,steel,.63,4.2,.48,-5.25+i*1.5,-3.65,1.85,.16).rotation.x=-.47;
+    box(jack,gold,.8,4.6,.5,-5.25+i*1.5,-3.2,1.7,.16);
   }
   disk(panel,rubber,4,1,8,2,1);
   disk(panel,edge,2.4,2,8,2,2);
@@ -277,39 +295,37 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   }
   const beam=(color:string)=>new T.MeshBasicMaterial({map:glowSpot,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
   const glowSpot=emitterGlow(), linkGlow=beam(red), runGlow=beam(blue);
+  linkGlow.name=runGlow.name='air';
   plate(panel,linkGlow,21,21,27,2,3.4); plate(panel,runGlow,21,21,43,2,3.4);
-  // Bundled signal cable around the right rail, seated in a socket on the sheet.
-  const tail=front-37;
-  box(panel,rubber,10,13,6,59,2,3,1);
-  if(id!=='sc'&&id!=='etc'){
-    const plug=group(controller,w*.5+3,-48-cap/2,tail);
-    box(plug,jacket,10,9.6,11,0,0,0,1.5);
-    box(plug,edge,2,10,11,-4,0,0,.6);
-    for(let i=-1;i<=1;i++)box(plug,graphite,1.2,9.7,10,1+i*2.1,0,0,.4);
-    for(let j=0;j<4;j++){
-    const a=w*.4+j*2.3-3.4, end=tail+(1.5-j)*2.5;
-    pipe(controller,[jacket,stripe,cord,jacket][j],1.5,[
-      [a,1,deck+4],[a+5,.5,deck+13+j*1.4],[w*.5+5+j*2.6,-9-j,deck+13],
-      [w*.5+8+j*1.4,-29,(deck+13+end)/2],[w*.5+3.6,-37-cap/2,end],[w*.5+3,-47-cap/2,end]
-    ]);
-    }
-  }
+  const receptacle=(p:T.Group)=>{
+    disk(p,edge,8.2,1.5,0,0,.75,40); disk(p,graphite,6.3,.8,0,0,1.8,40); disk(p,steel,5.3,5,0,0,3.4,40);
+    for(const a of [.785,2.356,3.927,5.498])disk(p,steel,1.05,.7,7.1*Math.cos(a),7.1*Math.sin(a),1.7,12);
+  };
+  // Service port under a screwed dust cap.
+  const port=group(controller,w*.399,2*cap/30,deck+1); receptacle(port);
+  disk(port,rail,6,4.6,0,0,4.6,40); disk(port,graphite,4.6,.5,0,0,6.9,40); box(port,edge,7.4,1.5,1.2,0,0,7.2,.4).rotation.z=.5;
   for(const side of [-1,1]){
     for(const z of [rear+10,deck-10]){
       const seat=group(controller,side*(w/2-9),cap/2+1.5,z);
       seat.rotation.x=-Math.PI/2;
       bolt(seat,0,0,0,2);
     }
-    // Pressed louvres over an open well, inside a folded rim.
+    // Punched slots with a thin coined edge, flush with the sheet.
     const vent=group(controller,side*w*.29,cap/2+1.5,rear+60);
-    const mouth=plate(vent,well,22,72,0,.08,0); mouth.rotation.x=-Math.PI/2;
-    for(const s of [-1,1]){
-      box(vent,edge,1.3,1.5,74,s*11.4,.5,0,.4);
-      box(vent,edge,24,1.5,1.3,0,.5,s*36.6,.4);
+    for(let i=0;i<13;i++) for(const s of [-1,1]){
+      box(vent,edge,13.6,.3,3.6,s*7.6,.04,-36+i*6,.14);
+      box(vent,well,12.6,.32,2.6,s*7.6,.09,-36+i*6,.15);
     }
-    for(let i=0;i<9;i++) box(vent,louvre,22,.9,5,0,.7,-31+i*7.75,.3).rotation.x=-.5;
   }
 
+  // Fixings of the lid flanks and a folded return along their lower edge.
+  for(const side of [-1,1]){
+    const flank=group(controller,side*(w/2+.02),0,-offset/2); flank.rotation.y=side*Math.PI/2;
+    const run=d-offset;
+    for(let i=0;i<4;i++)bolt(flank,(i/3-.5)*(run-26),0,0,1.7);
+    box(flank,graphite,run-3,2.6,1.6,0,-cap/2+1.6,.2,.6);
+    box(flank,edge,.5,cap-5,.5,run*.5-16,0,.05);
+  }
   const bodyDepth=d-62;
   const bh=h-cap;
   const base=layer(frame,0,bottom+3,0,0,-52,0,.24);
@@ -318,8 +334,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   for (const sign of [-1,1]) for(const s of [-1,1]){
     const fx=sign*(w/2-17), fz=s*(d/2-23);
     box(base,graphite,28,4,43,fx,-4,fz,1.6);
-    box(base,rubber,26,8,41,fx,-9,fz,2);
-    for(let j=0;j<3;j++)box(base,graphite,23,.75,40,fx,-7-j*1.7,fz+s,0);
+    box(base,rubber,26,3,41,fx,-6.6,fz,1.2);
+    box(base,rubber,21,5.6,36,fx,-10.2,fz,2);
   }
   for(const sign of [-1,1]){
     const side=layer(frame,sign*(w/2-1.5),-cap/2,0,sign*124,0,0,sign>0?.1:.15,sign*-.05);
@@ -335,8 +351,17 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       shade(foot,seam,bodyDepth-4,20,0,0,1.86);
     }
     if(!psu||sign<0) plate(side,falloff,bodyDepth-3,bh-10,0,1,1.84);
-    if(!psu||sign<0) plate(side,print,bodyDepth*.98,bh-8,0,0,1.93);
-    else{
+    if(!psu||sign<0){
+      plate(side,print,bodyDepth*.98,bh-8,0,0,1.93);
+      const W=bodyDepth*.98, H=bh-8, A=labelDepth/(psu?h-9:h-cap-8), u=48*2.16;
+      for(let i=0;i<4;i++){
+        const y=(.5-(478+2.16*A*(-30+i*12+3.55))/1024)*H, tall=u*.148*A/1024*H;
+        box(side,enamelBlue,u*.14/1024*W,tall,1.5,((107+u*.075)/1024-.5)*W,y,2.3,.35);
+        box(side,enamel,u*.85/1024*W,tall,1.5,((107+u*.575)/1024-.5)*W,y,2.3,.35);
+      }
+    }
+    if(!psu&&sign>0) plate(side,rating,46,28.75,bodyDepth*.02,-bh*.335,2.02);
+    if(psu&&sign>0){
       for(const pos of [-1,1]){
         box(side,edge,bodyDepth-6,1,1,0,pos*bh*.23,2);
         for(let i=0;i<10;i++)box(side,graphite,1.1,11,.8,-bodyDepth/2+10+i*3.3,pos*bh*.31,1.9);
@@ -350,21 +375,12 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       }
     }
     if(sign>0&&!psu)plate(side,redWash,bodyDepth-3,bh*.52,0,-bh*.24,3.3);
-    if(sign>0 && id!=='sc' && id!=='etc') {
-      const inlet=group(side,bodyDepth/-2+6,bh/2-48,1.75);
-      plate(inlet,pocket,38,66,-3,-14,.12);plate(inlet,pocket,22,44,-1,-11,.16);
-      box(inlet,edge,12.4,34,1.5,0,-9.5,.5,.6);
-      for(const [y,t] of [[-13.4,11],[-3.8,1.6]])box(inlet,polymer,11.8,t,11.6,0,y,6.4,.7);
-      for(const s of [-1,1])box(inlet,polymer,1.2,9,11.6,s*5.4,-8,6.4,.4);
-      box(inlet,polymer,11.8,9,1.2,0,-8,11.8,.4);
-      bolt(inlet,0,-22.6,1.2,2);
-    }
     const ventCount=id==='etc'?28:id==='sc'?6:12;
     for(let j=0;j<ventCount;j++){
       const y=(j-(ventCount-1)/2)*5.7;
       // Open slot under a pressed hood.
       plate(side,well,bodyDepth*.105,3.9,bodyDepth*.383,y-.4,1.98);
-      box(side,hood,bodyDepth*.108,2.2,.7,bodyDepth*.383,y+1.7,2.25,.3).rotation.x=-.34;
+      box(side,hood,bodyDepth*.108,2.9,.7,bodyDepth*.383,y+1.6,2.6,.3).rotation.x=-.52;
     }
   }
   const chips=group(frame);
@@ -431,6 +447,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     plate(side,brushed,length-5,h-9,0,0,.05);
     plate(side,falloff,length-4,h-7,0,0,.2);
     plate(side,print,length*.95,h-9,0,0,.24);
+    plate(side,rating,46,28.75,length*.02,-h*.335,.34);
     plate(side,redWash,length-4,h*.52,0,-h*.24,1.4);
     for(const sign of [-1,1])for(const end of [-1,1])bolt(side,sign*(length/2-8),end*(h/2-12),.4,2.4);
     if(id==='kda'||id==='ckb'){
@@ -492,7 +509,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   dust.visible=false;
   root.add(dust);
   batch(root);
-  const textures=new Set<T.Texture>([v,worn,print.map!,logo.map!,glow,cast,swept,sheen,shades.strip,shades.spot,shades.wash,shades.fall,leds,glowSpot]);
+  const textures=new Set<T.Texture>([v,worn,print.map!,logo.map!,glow,cast,swept,sheen,shades.strip,shades.spot,shades.wash,shades.fall,leds,glowSpot,rating.map!]);
   const materials=new Set<T.Material>([cord,alloy,air,seam,pocket,mirrorFinish,grip,linkGlow,runGlow,redWash,falloff,rail]);
   const geometries=new Set<T.BufferGeometry>([dust.geometry]);
   materials.add(dust.material);
