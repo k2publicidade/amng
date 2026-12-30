@@ -144,7 +144,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     width=canvas.clientWidth; height=canvas.clientHeight;
     if(!width||!height)return;
     camera.aspect=width/height;
-    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.2),width<680?1.6:1.8,1560/width,1450/height)*quality);
+    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.4),width<680?1.6:1.8,1560/width,1450/height)*quality);
     renderer.setSize(width,height,false);
     const stage=room?.parentElement;
     if(room&&stage){

@@ -55,8 +55,8 @@ export const ignitions:Record<ModelId,Ignition>={
   // Turbine: three supply fans spool up one by one, then the big rotors answer.
   kda:{
     shots:[
-      {at:.17,aim:'psu',rise:.24,shift:-.2,yaw:.2,pitch:.15,zoom:2.7,bleed:1},
-      {at:.4,aim:'psu',rise:-.14,shift:-.2,yaw:.28,pitch:.08,zoom:2.6,bleed:1},
+      {at:.17,aim:'psu',rise:.24,shift:-.36,yaw:.2,pitch:.15,zoom:2.7,bleed:1},
+      {at:.4,aim:'psu',rise:-.14,shift:-.36,yaw:.28,pitch:.08,zoom:2.6,bleed:1},
       {at:.64,aim:'intake',yaw:-.12,pitch:.15,zoom:1.55,bleed:.35},
     ],
     fans:[.52,.52], supply:[.13,.22,.31], power:.1, fill:'comet', fillTime:.6, spin:.5, kick:.22, shake:1.3,

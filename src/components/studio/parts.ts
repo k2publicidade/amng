@@ -28,6 +28,12 @@ export function tools() {
     item.scale.set(r,r,d);
     return item;
   }
+  // Machined head: the bevel is what catches the light up close.
+  function nut(p:T.Object3D,m:T.Material,r:number,d:number,x:number,y:number,z:number){
+    const item=mesh(p,die('nut',()=>new T.LatheGeometry([[0,.5],[.7,.5],[.8,.46],[.97,.12],[1,-.05],[1,-.5]].map(([u,v])=>new T.Vector2(u,v)).reverse(),22).rotateX(Math.PI/2)),m,x,y,z);
+    item.scale.set(r,r,d);
+    return item;
+  }
   function ring(p:T.Object3D,m:T.Material,r:number,t:number,z:number,n=64){
     return mesh(p,die('ring'+[r,t,n],()=>new T.TorusGeometry(r,t,6,n)),m,0,0,z);
   }
@@ -81,7 +87,7 @@ export function tools() {
     return mesh(p,g,m);
   }
   const shared=(p:T.Object3D,key:string,make:()=>T.BufferGeometry,m:T.Material)=>mesh(p,die(key,make),m);
-  return {box,disk,ring,pipe,plate,fanCase,blade,mesh:shared};
+  return {box,disk,ring,pipe,plate,fanCase,blade,nut,mesh:shared};
 }
 
 // Only siblings with identical geometry and finish are batched. Moving parts

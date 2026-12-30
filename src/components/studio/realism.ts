@@ -114,7 +114,7 @@ export function litBlades<M extends T.MeshStandardMaterial>(material:M,glow:{val
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>','#include <common>\nuniform float ringLight;uniform vec3 ringColor;varying float vRadius;')
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        totalEmissiveRadiance+=ringColor*ringLight*pow(clamp(vRadius,0.,1.),4.)*(.2+.32*(1.-abs(dot(normal,normalize(vViewPosition)))));`);
+        totalEmissiveRadiance+=ringColor*ringLight*pow(clamp(vRadius,0.,1.),4.)*(.1+.26*(1.-abs(dot(normal,normalize(vViewPosition)))));`);
   };
   material.customProgramCacheKey=()=>'amng-blades';
   return material;
