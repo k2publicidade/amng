@@ -29,7 +29,7 @@ const glide=(x:number)=>x<=0?0:x>=1?1:x*x*x*(x*(6*x-15)+10);
 export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const spec=models[id];
   const { width:w, height:h, depth:d, fans, blades, psu, cap, offset }=spec;
-  const { box, disk, ring, pipe, plate, fanCase, blade, mesh }=tools();
+  const { box, disk, ring, pipe, plate, fanCase, blade, mesh, nut }=tools();
   const root=new T.Group();
   const frame=group(root,-psu/2);
   const front=d/2, rear=-front, bottom=-h/2, top=h/2;
@@ -39,7 +39,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const metal=(color:string,metalness=.8,roughness=.32)=>new T.MeshStandardMaterial({color,metalness,roughness});
   // Each material keeps its own roughness band: chrome, satin, moulded, rubber.
   const steel=weather(metal('#a7a8aa',1,.34),worn,{tone:.05,rough:.12,bump:0});
-  const wire=weather(metal('#8b8c8e',1,.23),worn,{tone:.07,rough:.17,bump:0,grain:30});
+  const wire=weather(metal('#8b8c8e',1,.33),worn,{tone:.07,rough:.17,bump:0,grain:30});
   const socket=metal('#0d0d0e',0,.86);
   const jacket=weather(metal('#29292a',0,.6),worn,{tone:.1,rough:.12,bump:.05,grain:22});
   const pcb=weather(metal('#191c24',0,.5),worn,{tone:.16,rough:.12,bump:.05,grain:28});
@@ -116,7 +116,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   function bolt(parent:T.Group,x:number,y:number,z:number,r=3.6){
     shade(parent,pocket,r*4.6,r*4.6,x+r*.18,y-r*.3,z+.12);
     disk(parent,rubber,r*1.24,.9,x,y,z,16);
-    disk(parent,steel,r,1.8,x,y,z+1,16);
+    nut(parent,steel,r,1.8,x,y,z+1);
     disk(parent,graphite,r*.52,.35,x,y,z+2,6);
   }
 
@@ -267,10 +267,10 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     box(plug,edge,2,10,11,-4,0,0,.6);
     for(let i=-1;i<=1;i++)box(plug,graphite,1.2,9.7,10,1+i*2.1,0,0,.4);
     for(let j=0;j<4;j++){
-    const a=w*.4+j*2.3-3.4, end=front-34-j*3.1;
+    const a=w*.4+j*2.3-3.4, end=front-36.5+(1.5-j)*2.5;
     pipe(controller,[jacket,stripe,cord,jacket][j],1.5,[
       [a,1,deck+4],[a+5,.5,deck+13+j*1.4],[w*.5+5+j*2.6,-9-j,deck+13],
-      [w*.5+9+j*1.6,-29,(deck+13+end)/2],[w*.5+7,-40-cap/2,end]
+      [w*.5+8+j*1.4,-29,(deck+13+end)/2],[w*.5+3.6,-37-cap/2,end],[w*.5+3,-47-cap/2,end]
     ]);
     }
   }
@@ -501,7 +501,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
         own.state.value.y=filled; own.state.value.z=elapsed*2.3%1;
         own.light.emissiveIntensity=1.12*level;
         own.tips.value=amount;
-        own.glare.opacity=amount*(.36+.3*landing);
+        own.glare.opacity=amount*(.24+.34*landing);
         if(i<fans){ring+=amount*(1+.45*landing)/fans;height+=amount*own.y;}
         // Rotor: its own start, overshoot and coast.
         const demand=active&&s>.03?1+score.kick*T.MathUtils.smoothstep(s,.25,.8)*(1-T.MathUtils.smoothstep(s,1.2,2.1)):0;
@@ -514,13 +514,13 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
         // Shutter open for 1/48 s: ghosts, then a continuous swept disc.
         const swing=passes.blur?own.rpm*own.pace*.354:0;
         const smooth=T.MathUtils.smoothstep(swing,.06,.34);
-        own.carbon.opacity=1-.66*smooth; own.carbon.depthWrite=smooth<.3;
+        own.carbon.opacity=1-.5*smooth; own.carbon.depthWrite=smooth<.3;
         own.shutter.opacity=.3*Math.min(1,swing*6);
         own.trails.forEach((trail,n)=>{
           trail.visible=own.shutter.opacity>.01;
           trail.rotation.z=[-.5,-.25,.25,.5][n%4]*swing;
         });
-        own.smear.opacity=smooth*.4; own.streak.opacity=.1*smooth;
+        own.smear.opacity=smooth*.26; own.streak.opacity=.1*smooth;
         own.discs.forEach(disc=>{disc.visible=smooth>.004;disc.rotation.z=own.angle*.11+i*1.9});
         own.rotors.forEach((rotor,n)=>{rotor.rotation.z=own.angle*(1+n*.02)+n*.8});
       });
@@ -537,7 +537,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       shadowPlane.scale.set(floorWidth*(1+.34*glide(expand)),floorDepth*(1+.3*glide(expand)),1);
       grip.opacity=Math.max(0,1-expand*6);
       reflect.opacity=ring*.3*(1-expand);
-      spill.intensity=ring*17500;
+      spill.intensity=ring*13500;
       // The glow rises or falls through the case with the intakes that are lit.
       const lit=rigs.slice(0,fans).reduce((sum,own)=>sum+own.tips.value,0);
       if(lit>.01)spill.position.y=height/lit*.9;
