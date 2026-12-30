@@ -149,7 +149,7 @@ export const sweptBlades=(blades:number)=>polar(256,(r,a)=>{
 });
 /** Highlight of the key light. It stays put while the blades spin under it. */
 export const rotorSheen=()=>polar(256,(r,a)=>{
-  const facing=Math.max(0,Math.cos(a-2.25))**9+.45*Math.max(0,Math.cos(a+.78))**12;
+  const facing=.8*Math.max(0,Math.cos(a-2.25))**5+.2*Math.max(0,Math.cos(a+.78))**4;
   return [1,band(r)*facing*(.35+.65*r)];
 });
 
@@ -168,7 +168,7 @@ export function floorMirror(id:ModelId){
       void main(){
         vec2 away=max(abs(vWorld.xz-body.xy)-body.zw,0.);float gap=length(away);
         vec4 broad=texture2D(wearMap,vWorld.xz/510.);float fine=texture2D(wearMap,vWorld.xz/83.).a;
-        vec2 uv=vProjected.xy/vProjected.w+vec2((fine-.5)*.011,(broad.a-.5)*.011)*min(1.,gap/26.);
+        vec2 uv=vProjected.xy/vProjected.w+vec2((fine-.5)*.011,(broad.a-.5)*.011)*min(1.,gap/26.)*mix(.35,1.,smoothstep(.1,.35,normalize(cameraPosition-vWorld).y));
         float lod=clamp(.35+gap/34.+broad.r*.7*min(1.,gap/40.)+lift*1.8,0.,5.4);
         vec2 spread=vec2(.0062,.0082)*(.1+gap/72.+lift*.4);
         vec4 c=textureLod(image,uv,lod)*.34+textureLod(image,uv+spread*vec2(.4,1.),lod)*.18+textureLod(image,uv-spread*vec2(.4,1.),lod)*.18
@@ -178,7 +178,8 @@ export function floorMirror(id:ModelId){
         float polish=mix(.55,1.1,smoothstep(.3,.7,broad.r))*mix(.62,1.18,fine);
         // Little light reaches the last centimetres under the case.
         float open=mix(.26,1.,smoothstep(0.,64.,gap+lift*64.));
-        vec3 light=min(c.rgb,vec3(.9))*fresnel*polish*strength*open*exp(-gap/250.);
+        // Rough concrete never returns more than a share of what it sees, even at a low angle.
+        vec3 light=min(c.rgb,vec3(.9))*min(fresnel*strength,.19)*polish*open*exp(-gap/230.);
         gl_FragColor=vec4(light,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -193,7 +194,7 @@ export const floorSize=(id:ModelId)=>{
 
 /** Dust pulled through the light in front of the intakes, plus a few idle motes. */
 export function airborne(id:ModelId,intakes:number[],size:number){
-  const s=models[id], count=54, position=new Float32Array(count*3), traits=new Float32Array(count*4);
+  const s=models[id], count=44, position=new Float32Array(count*3), traits=new Float32Array(count*4);
   for(let i=0;i<count;i++){
     const drawn=i<44, a=hash(i,1,9)*Math.PI*2, r=Math.sqrt(hash(i,2,9));
     if(drawn)position.set([Math.cos(a)*r,Math.sin(a)*r,intakes[i%intakes.length]],i*3);

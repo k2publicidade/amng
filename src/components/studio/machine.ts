@@ -52,13 +52,23 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   brushed.roughness=.4;
   brushed.envMapIntensity=.86;
   weather(brushed,worn,{tone:.05,rough:.13,bump:0,scratch:.2});
+  // The lid faces the lamps: a darker, more used sheet keeps it below paper white.
+  const lid=alloy.clone(); lid.color.multiplyScalar(id==='sc'?.72:.76); lid.map=brushed.map; lid.roughness=.42;
+  lid.roughnessMap=v; lid.bumpMap=v; lid.bumpScale=.03;
+  weather(lid,worn,{tone:.07,rough:.12,bump:0,scratch:.22});
   alloy.roughnessMap=v; alloy.bumpMap=v; alloy.bumpScale=.024;
   weather(alloy,worn,{tone:.016,rough:.03,bump:0,scratch:.09});
   // Narrow ribs: a wide, even highlight survives at a few pixels, grain does not.
   const rail=metal(dark?'#5c5c5d':'#a2a3a5',.85,.5);
   const edge=weather(metal('#747576',1,.27),worn,{tone:.08,rough:.13,bump:0});
   // Powder coat: orange peel over folded steel.
-  const graphite=weather(metal('#333334',.25,.47),worn,{tone:.12,rough:.1,bump:.07,grain:44,scratch:.12});
+  const graphite=weather(metal('#343435',.1,.63),worn,{tone:.12,rough:.1,bump:.11,grain:38,scratch:.12});
+  // Three blacks: powder coat on the chassis, satin moulding on the fans, gloss on the badge.
+  const satin=weather(metal('#222223',0,.43),worn,{tone:.06,rough:.12,bump:0,scratch:.1});
+  const gloss=metal('#0e0e0f',0,.14);
+  const louvre=metal(dark?'#3b3b3c':'#77787a',.8,.55); louvre.envMapIntensity=.7;
+  const hood=metal(dark?'#2b2b2c':'#5b5c5e',.7,.6); hood.envMapIntensity=.55;
+  const well=new T.MeshBasicMaterial({color:'#030303'});
   const fins=weather(metal('#66686b',.92,.42),worn,{tone:.05,rough:.12,bump:0,grain:34});
   const polymer=weather(metal('#262627',0,.54),worn,{tone:.12,rough:.11,bump:.08,grain:36,scratch:.08});
   const rubber=weather(metal('#171718',0,.88),worn,{tone:.12,rough:.07,bump:.06,grain:26});
@@ -127,7 +137,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     const unit=group(parent,x,y,z);
     if(back) unit.rotation.y=Math.PI;
     unit.scale.setScalar(size/124);
-    const shell=unlit ? rubber : id==='sc' ? alloy : mini ? graphite : polymer;
+    const shell=unlit ? rubber : id==='sc' ? alloy : satin;
     fanCase(unit,shell,mini?0:rigs.indexOf(own)+(back?5:0));
     // A rear spider supports the axle but leaves the intake open.
     if(mini)disk(unit,rubber,56,1,0,0,-28);
@@ -172,8 +182,12 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     disk(unit,polymer,17,18,0,0,-10,48);
     disk(unit,graphite,14.8,1,0,0,-.4,48);
     ring(unit,edge,15,.55,.5,48);
-    plate(unit,logo,17,17,0,0,.38).renderOrder=5;
     const guard=group(unit);
+    // Badge clipped into the inner ring of the grille: it stays put, the rotor turns behind it.
+    if(!back){
+      disk(guard,gloss,16.6,3.2,0,0,5.4,48);
+      plate(guard,logo,17,17,0,0,7.12).renderOrder=5;
+    }
     for(const sign of [-1,1]) for(const side of [-1,1]){
       const u=sign*52, t=side*52;
       bolt(guard,u,t,2,4);
@@ -218,14 +232,14 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const controller=layer(frame,0,top-cap/2,0,0,102,0,0,.045);
   if(offset>25){
     const bridge=layer(frame,0,top-cap+1,front-offset/2,0,42,0,.05,.03);
-    box(bridge,alloy,w,3,offset,0,0,0,1);
+    box(bridge,lid,w,3,offset,0,0,0,1);
     for(const side of [-1,1]){
       box(bridge,edge,5,1.6,offset-34,side*w*.35,2,14,.5);
     }
   }
   const deck=front-offset;
   box(controller,graphite,w,cap,d-offset,0,0,-offset/2,2);
-  box(controller,alloy,w+1,3,d-offset+1,0,cap/2,-offset/2,1.2);
+  box(controller,lid,w+1,3,d-offset+1,0,cap/2,-offset/2,1.2);
   const panel=group(controller,0,0,deck);
   panel.scale.set(w/148,cap/30,1);
   box(panel,polymer,145,27,1,0,0,0,1.4);
@@ -286,7 +300,14 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       seat.rotation.x=-Math.PI/2;
       bolt(seat,0,0,0,2);
     }
-    for(let i=0;i<15;i++) box(controller,polymer,21,.6,2.4,side*w*.29,cap/2+1.6,rear+28+i*4.6,.25);
+    // Pressed louvres over an open well, inside a folded rim.
+    const vent=group(controller,side*w*.29,cap/2+1.5,rear+60);
+    const mouth=plate(vent,well,22,72,0,.08,0); mouth.rotation.x=-Math.PI/2;
+    for(const s of [-1,1]){
+      box(vent,edge,1.3,1.5,74,s*11.4,.5,0,.4);
+      box(vent,edge,24,1.5,1.3,0,.5,s*36.6,.4);
+    }
+    for(let i=0;i<9;i++) box(vent,louvre,22,.9,5,0,.7,-31+i*7.75,.3).rotation.x=-.5;
   }
 
   const bodyDepth=d-62;
@@ -341,8 +362,9 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     const ventCount=id==='etc'?28:id==='sc'?6:12;
     for(let j=0;j<ventCount;j++){
       const y=(j-(ventCount-1)/2)*5.7;
-      box(side,polymer,bodyDepth*.105,2.9,.9,bodyDepth*.383,y,1.84,.4);
-      box(side,edge,bodyDepth*.105,.85,1.45,bodyDepth*.383,y+1.5,2,.35);
+      // Open slot under a pressed hood.
+      plate(side,well,bodyDepth*.105,3.9,bodyDepth*.383,y-.4,1.98);
+      box(side,hood,bodyDepth*.108,2.2,.7,bodyDepth*.383,y+1.7,2.25,.3).rotation.x=-.34;
     }
   }
   const chips=group(frame);
