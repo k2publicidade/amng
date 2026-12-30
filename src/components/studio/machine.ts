@@ -73,7 +73,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const polymer=weather(metal('#262627',0,.54),worn,{tone:.12,rough:.11,bump:.08,grain:36,scratch:.08});
   const rubber=weather(metal('#171718',0,.88),worn,{tone:.12,rough:.07,bump:.06,grain:26});
   const swept=sweptBlades(blades), sheen=rotorSheen();
-  const air=haze();
+  const glowColor=models[id].led;
+  const air=haze(glowColor);
   const stripe=metal(red,.24,.38);
   const cord=metal(blue,.22,.44);
   const silk=(map:T.Texture)=>new T.MeshBasicMaterial({map,transparent:true,depthWrite:false});
@@ -90,34 +91,43 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const rating=ink(ratingLabel(id)); rating.color.set('#8d8e90');
   const logo=silk(badge());
   const led=metal('#1c1c1d',.1,.4);
-  led.emissive.set(blue);
+  led.emissive.set(glowColor);
   const leds=ringLeds();
   led.emissiveMap=leds;
   const indicator=metal('#500714',.2,.2);
   indicator.emissive.set(red);
   const lamp=metal('#1c1c1d',.2,.4);
-  lamp.emissive.set(blue);
+  lamp.emissive.set(glowColor);
   const gold=metal('#b98f3e',1,.3);
   const sleeve=metal('#1b1b1d',.05,.62);
   // Raised enamel bars of the emblem: they have a thickness, so they shade and shine like parts.
   const enamel=metal(red,.05,.3), enamelBlue=metal(blue,.05,.3);
   const glow=ringGlow();
-  const reflect=new T.MeshBasicMaterial({map:bounce(),color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
+  const reflect=new T.MeshBasicMaterial({map:bounce(),color:glowColor,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
   // Names travel with the geometry to Blender (scripts/studio/export.html).
   for(const [name,material] of Object.entries({steel,gold,sleeve,enamel,enamelBlue,wire,socket,jacket,pcb,alloy,brushed,lid,rail,edge,graphite,satin,gloss,louvre,hood,well,fins,polymer,rubber,stripe,cord,print,logo,rating,led,indicator,lamp,seam,falloff,redWash,pocket,air,reflect}))material.name=name;
   const score=ignitions[id];
+  // The flag of the emblem sits where the print leaves room for it.
+  function emblem(p:T.Object3D,W:number,H:number,z:number){
+    const A=labelDepth/(psu?h-9:h-cap-8), u=48*2.16, tall=u*.148*A/1024*H;
+    for(let i=0;i<4;i++){
+      const y=(.5-(478+2.16*A*(-30+i*12+3.55))/1024)*H;
+      box(p,enamelBlue,u*.14/1024*W,tall,1.5,((107+u*.075)/1024-.5)*W,y,z+.37,.35);
+      box(p,enamel,u*.85/1024*W,tall,1.5,((107+u*.575)/1024-.5)*W,y,z+.37,.35);
+    }
+  }
   const rigs:Rig[]=[];
   function rig(at:number,pace:number):Rig{
     const tips={value:0}, state={value:new T.Vector3(fills[score.fill],0,0)};
-    const carbon=litBlades(metal('#262627',.04,.44),tips);
+    const carbon=litBlades(metal('#262627',.04,.44),tips,glowColor);
     carbon.side=T.DoubleSide; carbon.transparent=true;
-    const shutter=litBlades(metal('#262627',.04,.44),tips);
+    const shutter=litBlades(metal('#262627',.04,.44),tips,glowColor);
     shutter.side=T.DoubleSide; shutter.transparent=true; shutter.depthWrite=false;
     const smear=new T.MeshStandardMaterial({map:swept,transparent:true,depthWrite:false,roughness:.72,metalness:0,envMapIntensity:.6,color:'#a8a8a8',opacity:0});
     const streak=new T.MeshBasicMaterial({map:sheen,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
-    const glare=new T.MeshBasicMaterial({map:glow,color:blue,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0});
+    const glare=new T.MeshBasicMaterial({map:glow,color:glowColor,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0});
     const light=metal('#1c1c1d',.1,.4);
-    light.emissive.set(blue); light.emissiveMap=leds; ringSweep(light,state);
+    light.emissive.set(glowColor); light.emissiveMap=leds; ringSweep(light,state);
     Object.entries({carbon,shutter,smear,streak,glare,light}).forEach(([name,m])=>{m.name=name});
     const made={at,pace,rpm:0,angle:rigs.length*1.27,tips,state,carbon,shutter,smear,streak,glare,light,rotors:[],trails:[],discs:[],y:0};
     rigs.push(made);
@@ -243,7 +253,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   }
   if(id==='etc'){
     // Anodised mesh door and a raised seam on the silent rack enclosure.
-    const door=silk(grille());
+    const door=silk(grille()); door.name='mesh';
     plate(face,door,w-6,h-cap-7,0,-cap/2,10).renderOrder=6;
     for(const sign of [-1,1])box(face,graphite,4,h-cap-3,10,sign*(w/2-2),-cap/2,6,1);
   }
@@ -294,7 +304,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     disk(panel,m,2.35,2,27+i*16,2,2);
   }
   const beam=(color:string)=>new T.MeshBasicMaterial({map:glowSpot,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
-  const glowSpot=emitterGlow(), linkGlow=beam(red), runGlow=beam(blue);
+  const glowSpot=emitterGlow(), linkGlow=beam(red), runGlow=beam(glowColor);
   linkGlow.name=runGlow.name='air';
   plate(panel,linkGlow,21,21,27,2,3.4); plate(panel,runGlow,21,21,43,2,3.4);
   const receptacle=(p:T.Group)=>{
@@ -353,12 +363,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     if(!psu||sign<0) plate(side,falloff,bodyDepth-3,bh-10,0,1,1.84);
     if(!psu||sign<0){
       plate(side,print,bodyDepth*.98,bh-8,0,0,1.93);
-      const W=bodyDepth*.98, H=bh-8, A=labelDepth/(psu?h-9:h-cap-8), u=48*2.16;
-      for(let i=0;i<4;i++){
-        const y=(.5-(478+2.16*A*(-30+i*12+3.55))/1024)*H, tall=u*.148*A/1024*H;
-        box(side,enamelBlue,u*.14/1024*W,tall,1.5,((107+u*.075)/1024-.5)*W,y,2.3,.35);
-        box(side,enamel,u*.85/1024*W,tall,1.5,((107+u*.575)/1024-.5)*W,y,2.3,.35);
-      }
+      emblem(side,bodyDepth*.98,bh-8,1.93);
     }
     if(!psu&&sign>0) plate(side,rating,46,28.75,bodyDepth*.02,-bh*.335,2.02);
     if(psu&&sign>0){
@@ -446,7 +451,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     side.rotation.y=Math.PI/2;
     plate(side,brushed,length-5,h-9,0,0,.05);
     plate(side,falloff,length-4,h-7,0,0,.2);
-    plate(side,print,length*.95,h-9,0,0,.24);
+    plate(side,print,length*.95,h-9,0,0,.24); emblem(side,length*.95,h-9,.24);
     plate(side,rating,46,28.75,length*.02,-h*.335,.34);
     plate(side,redWash,length-4,h*.52,0,-h*.24,1.4);
     for(const sign of [-1,1])for(const end of [-1,1])bolt(side,sign*(length/2-8),end*(h/2-12),.4,2.4);
@@ -504,7 +509,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   plate(floor,reflect,w*2.45,165,-psu/2,-front+4,.4).renderOrder=-1;
   // Upper right lamp of the room, close enough to fall off along the side sheet.
   place(frame,new T.PointLight(0xffffff,215000*(h/296)**2.6,1100),w*.5+psu+300,h*.86,-d*.7);
-  const spill=place(frame,new T.PointLight(blue,0,250),0,-h*.1,front+74);
+  const spill=place(frame,new T.PointLight(glowColor,0,250),0,-h*.1,front+74);
   const dust=airborne(id,Array.from({length:fans},(_,i)=>bottom+2+pitch*(i+.5)),Math.min(w-3,pitch-1));
   dust.visible=false;
   root.add(dust);

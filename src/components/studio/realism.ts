@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { blue } from './finish';
 import type { ModelId } from './catalog';
 import { floorMargin, models } from './catalog';
 
@@ -103,11 +102,11 @@ export function weather<M extends T.MeshStandardMaterial>(material:M,map:T.Textu
 }
 
 /** Smoked polymer: the light ring passes through the thin tips of each blade. */
-export function litBlades<M extends T.MeshStandardMaterial>(material:M,glow:{value:number}){
+export function litBlades<M extends T.MeshStandardMaterial>(material:M,glow:{value:number},led:string){
   if(!passes.translucency)return material;
   material.onBeforeCompile=shader=>{
     shader.uniforms.ringLight=glow;
-    shader.uniforms.ringColor={value:new T.Color(blue)};
+    shader.uniforms.ringColor={value:new T.Color(led)};
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nvarying float vRadius;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvRadius=length(position.xy)/52.;');
@@ -206,7 +205,7 @@ export function airborne(id:ModelId,intakes:number[],size:number){
   geometry.setAttribute('traits',new T.BufferAttribute(traits,4));
   const material=new T.ShaderMaterial({
     ...screen,
-    uniforms:{flow:{value:0},clock:{value:0},draw:{value:0},pixels:{value:900},glow:{value:0},tint:{value:new T.Color(blue)},
+    uniforms:{flow:{value:0},clock:{value:0},draw:{value:0},pixels:{value:900},glow:{value:0},tint:{value:new T.Color(s.led)},
       face:{value:new T.Vector3(-s.psu/2,s.depth/2,size/2)}},
     vertexShader:`attribute vec4 traits;uniform float flow,clock,draw,pixels;uniform vec3 face;varying float vLight;varying float vBlue;
       void main(){
@@ -241,10 +240,10 @@ export function airborne(id:ModelId,intakes:number[],size:number){
 }
 
 /** Light from the ring caught by the air right in front of the grille. */
-export function haze(){
+export function haze(led:string){
   return new T.ShaderMaterial({
     ...screen, side:T.DoubleSide,
-    uniforms:{power:{value:0},tint:{value:new T.Color(blue)}},
+    uniforms:{power:{value:0},tint:{value:new T.Color(led)}},
     vertexShader:`varying vec3 vNormal2;varying vec3 vView;varying float vAlong;
       void main(){vec4 view=modelViewMatrix*vec4(position,1.);vView=normalize(-view.xyz);vNormal2=normalize(normalMatrix*normal);vAlong=1.-uv.y;gl_Position=projectionMatrix*view;}`,
     fragmentShader:`uniform float power;uniform vec3 tint;varying vec3 vNormal2;varying vec3 vView;varying float vAlong;
@@ -282,7 +281,7 @@ export function occlusionMaps(){
 /** Short halo around a panel LED. */
 export const emitterGlow=()=>polar(64,r=>[1,Math.max(0,Math.exp(-r*r*7)*1.05-.05)]);
 
-/** Eighteen LEDs behind the diffuser: brighter over each one, never past the brand blue. */
+/** Eighteen LEDs behind the diffuser: brighter over each one, never past the colour of the lamp. */
 export function ringLeds(){
   const n=512, data=new Uint8Array(n*4);
   for(let i=0;i<n;i++){

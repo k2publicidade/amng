@@ -45,5 +45,4 @@ with sync_playwright() as pw:
             shot(page, model, active).save(OUT / f'{model}{"-on" if active else ""}.webp', quality=92, method=6)
         print(model, flush=True)
     page.close()
-    shot(studio(2), 'btc', True).save(OUT / 'btc-detail.webp', quality=88, method=6)
     browser.close()

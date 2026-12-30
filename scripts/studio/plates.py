@@ -279,10 +279,20 @@ def braid(m):
     node(t, 'ShaderNodeOutputMaterial', {'Surface': lived(t, p.outputs[0], .6)})
 
 
+def perforated(m):
+    """Anodised sheet with hexagonal holes; the pattern repeats as in the live model."""
+    image = next(n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE'); t = clear(m)
+    tex = node(t, 'ShaderNodeTexImage', {'Vector': node(t, 'ShaderNodeMapping', {'Vector': node(t, 'ShaderNodeTexCoord').outputs['UV'], 'Scale': (15, 21, 1)}).outputs[0]}); tex.image = image
+    n = node(t, 'ShaderNodeBump', {'Height': tex.outputs[1], 'Distance': .5 * MM, 'Strength': 1}).outputs[0]
+    p = node(t, 'ShaderNodeBsdfPrincipled', {'Base Color': (.05, .05, .053, 1), 'Metallic': .9, 'Roughness': .38, 'Normal': n})
+    solid = span(t, tex.outputs[1], .4, .6, 0, 1)
+    node(t, 'ShaderNodeOutputMaterial', {'Surface': node(t, 'ShaderNodeMixShader', {0: solid, 1: node(t, 'ShaderNodeBsdfTransparent').outputs[0], 2: p.outputs[0]}).outputs[0]})
+
+
 dark = model in ('etc', 'kda')
 FINISH = {
     'steel': lambda m: coat(m, '#a9aaac', 1, .38, swing=.3, tone=.3, life=.7),
-    'enamel': lambda m: coat(m, '#8e0d16', 0, .34, swing=.12, bevel=.35, clear_coat=.4, life=.5, corners=0), 'enamelBlue': lambda m: coat(m, '#132a8a', 0, .34, swing=.12, bevel=.35, clear_coat=.4, life=.5, corners=0),
+    'mesh': perforated, 'enamel': lambda m: coat(m, '#8e0d16', 0, .34, swing=.12, bevel=.35, clear_coat=.4, life=.5, corners=0), 'enamelBlue': lambda m: coat(m, '#132a8a', 0, .34, swing=.12, bevel=.35, clear_coat=.4, life=.5, corners=0),
     'sleeve': braid, 'gold': lambda m: coat(m, '#c79a45', 1, .3),
     'wire': lambda m: coat(m, '#0c0c0d', 0, .32, swing=.1, grain=.006, size=600),
     'edge': lambda m: coat(m, '#85868a', 1, .28, swing=.14),
@@ -367,9 +377,13 @@ for (hx, hy, hz), e in hubs.items():
     bpy.ops.mesh.primitive_cylinder_add(radius=wide * 1.03, depth=.002, vertices=64, location=(hx, hy + .0240, hz), rotation=(math.pi / 2, 0, 0)); bpy.context.object.data.materials.append(drum); drums.objects.link(bpy.context.object)
 
 
+core_edge = (s['width'] / 2 - s['psu'] / 2) * MM
+
+
 def spin(phase, blur, on=True):
+    """phase: fraction of one blade pitch, so every rotor closes the loop on the same frame."""
     for i, e in enumerate(hubs.values()):
-        e.animation_data_clear(); base = round(e.location.z * 1000) * .0163 + phase
+        e.animation_data_clear(); base = round(e.location.z * 1000) * .0163 + phase * 2 * math.pi / (7 if e.location.x > core_edge else s['blades'])
         for f, a in ((0, base - blur), (2, base + blur)): e.rotation_euler.y = a; e.keyframe_insert('rotation_euler', frame=f)
     lever.rotation_euler.x = 0 if on else .64
     scene.frame_set(1)
@@ -637,6 +651,13 @@ for g in groups:
     comp.links.new(source.outputs[f'Combined_{g}'], dn.inputs['Image'])
     comp.links.new(source.outputs['Denoising Albedo'], dn.inputs['Albedo']); comp.links.new(source.outputs['Denoising Normal'], dn.inputs['Normal'])
     sink.file_output_items.new('RGBA', g); comp.links.new(dn.outputs[0], sink.inputs[g])
+CUT = '--cut' in args
+if CUT:
+    # Product cut-outs for cards and lists: the room still lights the case, the lens does not see it.
+    r.film_transparent = True; r.resolution_x = r.resolution_y = W = H = int(flag('--cut'))
+    for o in scene.objects:
+        if o.type in ('MESH', 'CURVE') and o not in parts: o.visible_camera = o.name.startswith('Cylinder') and drum.name in [m.name for m in o.data.materials]
+    sink.file_output_items.new('RGBA', 'alpha'); comp.links.new(source.outputs['Alpha'], sink.inputs['alpha'])
 import time
 from bpy_extras.object_utils import world_to_camera_view as project
 
@@ -675,6 +696,9 @@ def fans_box(shot, names, pad=1.18):
 from shots import SHOTS
 if '--crop' in args:
     shoot('crop', SHOTS[model]['hero'], phase=.2, blur=float(flag('--blur', .12)), crop=list(map(float, flag('--crop').split(',')))); raise SystemExit
+if CUT:
+    turn_ = SHOTS[model]['hero'].get('yaw', s['angle']); wide = (abs(math.sin(turn_)) * s['depth'] + abs(math.cos(turn_)) * (s['width'] + s['psu'] + 8)) * MM; high = .3 * 1.03 + .235 * (abs(math.cos(turn_)) * s['depth'] + abs(math.sin(turn_)) * s['width']) * MM
+    shoot('cut', {'side': 0, 'lift': .0, 'zoom': 2 * REACH * math.tan(cam.angle_y / 2) / (max(wide, high) * 1.2), 'stop': 11}, phase=.4, blur=.3); raise SystemExit
 only = flag('--only', '').split(',') if '--only' in args else None
 pitch_angle = 2 * math.pi / s['blades']
 for name, shot in SHOTS[model].items():
@@ -682,11 +706,11 @@ for name, shot in SHOTS[model].items():
     faces = shot.get('faces', list(centre))
     if name == 'hero':
         shoot('hero', shot); box = fans_box(shot, list(centre))
-        for i in range(3): shoot(f'hero_fast{i}', shot, phase=1.1 + i * 2.17, blur=.3, crop=box)
+        for i in range(int(flag('--phases', 8))): shoot(f'hero_spin{i}', shot, phase=i / int(flag('--phases', 8)), blur=.3, crop=box)
         continue
     shoot(name + '_off', shot, on=False)
     if shot.get('switch'): shoot(name, shot, on=True)
     if shot.get('spin'):
         box = fans_box(shot, faces)
-        for i in range(shot['spin']): shoot(f'{name}_slow{i}', shot, phase=pitch_angle * (i + 1) / shot['spin'], blur=.05, crop=box)
+        for i in range(shot['spin']): shoot(f'{name}_slow{i}', shot, phase=(i + 1) / shot['spin'], blur=.05, crop=box)
         for i in range(2): shoot(f'{name}_fast{i}', shot, phase=1.1 + i * 2.17, blur=.3, crop=box)

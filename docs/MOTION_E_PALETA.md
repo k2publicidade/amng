@@ -1,33 +1,47 @@
 # AMNG · partida e paleta dos equipamentos
 
-Decisão vigente do cliente (29/12/2026): a identidade usa **somente as cores da logo**, vermelho `#F32135` e azul `#234CF2`, sobre preto, branco e metal neutro. As sete máquinas acendem no mesmo azul. A paleta anterior, com uma cor por modelo, foi retirada.
+Decisão vigente do cliente (30/12/2026): a interface continua usando **somente as cores da logo**, vermelho `#F32135` e azul `#234CF2`, sobre preto, branco e metal neutro. O LED de cada máquina, porém, tem **cor própria**, para que a ativação de uma nunca pareça a da outra.
 
-Fonte única: `shared/miner-theme.ts` na interface e `red`/`blue` em `src/components/studio/finish.ts` no 3D. O brilho não pode ser aumentado até a cor clarear: acima de cerca de 1,0 o mapeamento de tons transforma o azul em lilás.
+| Máquina | LED |
+|---|---|
+| Avalon A1566 | laranja `#FF7818` |
+| VolcMiner D1 | vermelho `#FF2230` |
+| IceRiver AL3 | ciano `#19D3FF` |
+| Antminer KA3 | violeta `#C43BFF` |
+| Antminer K7 | verde `#2DFF6A` |
+| Jasminer X16 | branco frio `#E6EEFF` |
+| Goldshell SC Box | azul `#2F5BFF` |
 
-## Máquinas em 3D
+Fonte: campo `led` em `src/components/studio/catalog.ts` (3D ao vivo) e `GLOW` em `scripts/studio/film.py` (filmes). A interface segue em `shared/miner-theme.ts`.
 
-Geometria em tempo real com three.js (`src/components/studio`), sem fotos dos fabricantes. A vitrine é uma simulação visual: não chama a API nem inicia ciclos.
+## Máquinas
 
-| # | Passo | Onde entrou | Situação |
-|---|---|---|---|
-| 1 | Ruído procedural | pintura, plástico, alumínio, placas | sutil: produto novo |
-| 2 | Relevo | pintura eletrostática e plástico injetado | aplicado |
-| 3 | Rugosidade | faixa própria para cromo, acetinado, pintura, plástico e borracha | aplicado |
-| 4 | Oclusão | aba da tampa, dobras, parafusos, pés no piso | aplicado, em texturas prontas |
-| 5 | Ambiente | estúdio com a parede, a lâmpada e a linha vermelha da foto da sala | aplicado |
-| 6 | Sombra suave | piso, com luzes de tamanho real | aplicado, calculado por `scripts/studio/bake_floor.py` |
-| 7 | Reflexo planar | concreto polido | aplicado; é o primeiro a sair se faltar desempenho |
-| 8 | Dispersão na superfície | não há material natural; pás translúcidas recebem a luz do anel | trocado |
-| 9 | Partículas | poeira puxada pelas ventoinhas, só com a máquina ligada | sutil |
-| 10 | Luz volumétrica | ar iluminado diante das grades | sutil |
-| 11 | Desfoque de movimento | pás: rastros e depois disco contínuo, obturador de 1/48 s | aplicado |
-| 12 | Tratamento de cor | mesmo grão sobre foto e 3D, tons neutros | sutil: cor de marca |
+Os equipamentos são um estudo de desenho próprio, sem fotos nem medidas dos fabricantes. A vitrine é uma simulação visual: não chama a API nem inicia ciclos.
 
-Para conferir um passo: `npm run dev:web` e abra `/render.html?room&off=reflection`. As chaves estão em `passes`, em `realism.ts`. Ao mudar medidas em `catalog.ts` ou materiais, rode `scripts/studio/bake_floor.py` e `scripts/studio/render_posters.py`.
+Cada máquina existe em duas formas, com a mesma geometria:
+
+1. **Filme**, o que se vê ao abrir, ligar e deixar ligada. Renderizado no Blender (Cycles) numa sala única: imagem desligada, imagem ligada, partida de 4,6 s e funcionamento em laço de 4 s, em `public/assets/studio/film`. Componente `Film.tsx`.
+2. **Modelo ao vivo**, em three.js, que assume quando alguém arrasta, amplia ou abre a vista explodida (`useHands.ts`). Carrega em segundo plano e fica pausado enquanto o filme está na tela.
+
+Sem WebGL, o filme continua funcionando. Com `prefers-reduced-motion`, ficam só as imagens. Se o navegador recusar o vídeo, permanece a imagem ligada.
+
+### Como refazer os filmes
+
+Com `npm run dev:web` aberto, `/export.html` devolve cada máquina em GLB (`window.glb(id)`). Depois:
+
+    pip install bpy numpy pillow OpenEXR
+    python scripts/studio/plates.py <pasta glb> <camadas/id> <id> --only hero --size 1760x880 --samples 20
+    python scripts/studio/film.py <camadas/id> public/assets/studio/film <id>
+    python scripts/studio/plates.py <pasta glb> <recortes/id> <id> --cut 1000 --samples 22
+    python scripts/studio/film.py <recortes/id>/cut.npz public/assets/studio <id>
+
+`plates.py` grava cada anel de LED e cada luz indicadora em camada própria. `film.py` tinge, acende e anima essas camadas, então mudar cor, ordem ou ritmo da partida não exige renderizar de novo. Os tempos de `SCORE` acompanham `ignition.ts`.
+
+Texturas fotografadas e ambiente, todos CC0: concreto de Dimitrios Savva e corredor da Poly Haven; metais `Metal009` e `Metal035` da ambientCG.
 
 ### Partida de cada máquina
 
-As sequências ficam em `src/components/studio/ignition.ts`: planos de câmera, ordem das ventoinhas, jeito de a luz correr pelo anel e peso dos rotores. Os tempos são frações, então valem para a vitrine (4,6 s) e para a ativação confirmada (3,6 s). `tests/ignition.test.ts` confere que a câmera não dá salto e que tudo acende a tempo.
+As sequências ficam em `src/components/studio/ignition.ts` (ao vivo) e em `SCORE`, de `film.py` (filmes): planos de câmera, ordem das ventoinhas, jeito de a luz correr pelo anel e peso dos rotores. Os tempos são frações, então valem para a vitrine (4,6 s) e para a ativação confirmada (3,6 s). `tests/ignition.test.ts` confere que a câmera não dá salto e que tudo acende a tempo.
 
 | Máquina | Partida |
 |---|---|
@@ -54,7 +68,8 @@ O comando **Pausar ciclo** desliga a máquina e congela o tempo restante do cicl
 
 ## Continuidade visual e desempenho
 
-- Antes de o WebGL carregar, ou sem ele, aparecem imagens geradas a partir dos próprios modelos, ligadas e desligadas.
+- A imagem da cena abre a página; o vídeo da partida é baixado para a máquina selecionada, e o 3D só depois de a página sossegar ou quando alguém chega perto.
+- Miniaturas, planos e cartões usam recortes com fundo transparente das mesmas máquinas.
 - Os ativos ligados do catálogo desligado só são carregados ao precisar deles. A área de controle é carregada por rota; o motor 3D não entra na abertura inicial do dashboard.
 - WebGL usa densidade limitada e pausa quando a página está oculta ou a área sai da tela. Sob carga contínua, sai primeiro o reflexo do piso e depois cai a resolução; se nada disso acelerar, a tela é que tem o limite, e a qualidade volta ao máximo.
 - `prefers-reduced-motion` usa estado estático e transição breve; interrompe partículas, ventiladores ornamentais e pulsos contínuos.
