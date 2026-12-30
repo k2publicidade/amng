@@ -30,12 +30,13 @@ Sem WebGL, o filme continua funcionando. Com `prefers-reduced-motion`, ficam só
 Com `npm run dev:web` aberto, `/export.html` devolve cada máquina em GLB (`window.glb(id)`). Depois:
 
     pip install bpy numpy pillow OpenEXR
-    python scripts/studio/plates.py <pasta glb> <camadas/id> <id> --only hero --size 1760x880 --samples 20
+    python scripts/studio/marks.py <pasta das texturas>
+    python scripts/studio/plates.py <pasta glb> <camadas/id> <id> --only hero --size 1760x880 --samples 28
     python scripts/studio/film.py <camadas/id> public/assets/studio/film <id>
-    python scripts/studio/plates.py <pasta glb> <recortes/id> <id> --cut 1000 --samples 22
+    python scripts/studio/plates.py <pasta glb> <recortes/id> <id> --cut 1000 --samples 20
     python scripts/studio/film.py <recortes/id>/cut.npz public/assets/studio <id>
 
-`plates.py` grava cada anel de LED e cada luz indicadora em camada própria. `film.py` tinge, acende e anima essas camadas, então mudar cor, ordem ou ritmo da partida não exige renderizar de novo. Os tempos de `SCORE` acompanham `ignition.ts`.
+`plates.py` grava cada anel de LED e cada luz indicadora em camada própria. `film.py` tinge, acende e anima essas camadas, então mudar cor, ordem ou ritmo da partida não exige renderizar de novo. Os tempos de `SCORE` acompanham `ignition.ts`. `marks.py` desenha o mapa de uso (riscos em feixe, digitais, marcas de pano e poeira) que `plates.py` aplica sobre as chapas.
 
 Texturas fotografadas e ambiente, todos CC0: concreto de Dimitrios Savva e corredor da Poly Haven; metais `Metal009` e `Metal035` da ambientCG.
 

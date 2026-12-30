@@ -29,7 +29,7 @@ const glide=(x:number)=>x<=0?0:x>=1?1:x*x*x*(x*(6*x-15)+10);
 export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const spec=models[id];
   const { width:w, height:h, depth:d, fans, blades, psu, cap, offset }=spec;
-  const { box, disk, ring, pipe, plate, fanCase, blade, mesh, nut }=tools();
+  const { box, disk, ring, pipe, plate, fanCase, blade, mesh, nut, lens, slot, hole }=tools();
   const root=new T.Group();
   const frame=group(root,-psu/2);
   const front=d/2, rear=-front, bottom=-h/2, top=h/2;
@@ -39,7 +39,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const metal=(color:string,metalness=.8,roughness=.32)=>new T.MeshStandardMaterial({color,metalness,roughness});
   // Each material keeps its own roughness band: chrome, satin, moulded, rubber.
   const steel=weather(metal('#a7a8aa',1,.34),worn,{tone:.05,rough:.12,bump:0});
-  const wire=weather(metal('#2b2b2d',.6,.38),worn,{tone:.07,rough:.17,bump:0,grain:30});
+  const wire=weather(metal('#6f7073',.95,.3),worn,{tone:.07,rough:.17,bump:0,grain:30});
   const socket=metal('#0d0d0e',0,.86);
   const jacket=weather(metal('#29292a',0,.6),worn,{tone:.1,rough:.12,bump:.05,grain:22});
   const pcb=weather(metal('#191c24',0,.5),worn,{tone:.16,rough:.12,bump:.05,grain:28});
@@ -66,8 +66,6 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   // Three blacks: powder coat on the chassis, satin moulding on the fans, gloss on the badge.
   const satin=weather(metal('#222223',0,.43),worn,{tone:.06,rough:.12,bump:0,scratch:.1});
   const gloss=metal('#0e0e0f',0,.14);
-  const louvre=metal(dark?'#3b3b3c':'#77787a',.8,.55); louvre.envMapIntensity=.7;
-  const hood=metal(dark?'#2b2b2c':'#5b5c5e',.7,.6); hood.envMapIntensity=.55;
   const well=new T.MeshBasicMaterial({color:'#030303'});
   const fins=weather(metal('#66686b',.92,.42),worn,{tone:.05,rough:.12,bump:0,grain:34});
   const polymer=weather(metal('#262627',0,.54),worn,{tone:.12,rough:.11,bump:.08,grain:36,scratch:.08});
@@ -101,19 +99,19 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const gold=metal('#b98f3e',1,.3);
   const sleeve=metal('#1b1b1d',.05,.62);
   // Raised enamel bars of the emblem: they have a thickness, so they shade and shine like parts.
-  const enamel=metal(red,.05,.3), enamelBlue=metal(blue,.05,.3);
+  const enamel=metal(red,.05,.36), enamelBlue=metal(blue,.05,.36);
   const glow=ringGlow();
   const reflect=new T.MeshBasicMaterial({map:bounce(),color:glowColor,blending:T.AdditiveBlending,transparent:true,depthWrite:false});
   // Names travel with the geometry to Blender (scripts/studio/export.html).
-  for(const [name,material] of Object.entries({steel,gold,sleeve,enamel,enamelBlue,wire,socket,jacket,pcb,alloy,brushed,lid,rail,edge,graphite,satin,gloss,louvre,hood,well,fins,polymer,rubber,stripe,cord,print,logo,rating,led,indicator,lamp,seam,falloff,redWash,pocket,air,reflect}))material.name=name;
+  for(const [name,material] of Object.entries({steel,gold,sleeve,enamel,enamelBlue,wire,socket,jacket,pcb,alloy,brushed,lid,rail,edge,graphite,satin,gloss,well,fins,polymer,rubber,stripe,cord,print,logo,rating,led,indicator,lamp,seam,falloff,redWash,pocket,air,reflect}))material.name=name;
   const score=ignitions[id];
   // The flag of the emblem sits where the print leaves room for it.
   function emblem(p:T.Object3D,W:number,H:number,z:number){
     const A=labelDepth/(psu?h-9:h-cap-8), u=48*2.16, tall=u*.148*A/1024*H;
     for(let i=0;i<4;i++){
       const y=(.5-(478+2.16*A*(-30+i*12+3.55))/1024)*H;
-      box(p,enamelBlue,u*.14/1024*W,tall,1.5,((107+u*.075)/1024-.5)*W,y,z+.37,.35);
-      box(p,enamel,u*.85/1024*W,tall,1.5,((107+u*.575)/1024-.5)*W,y,z+.37,.35);
+      box(p,enamelBlue,u*.14/1024*W,tall,.3,((107+u*.075)/1024-.5)*W,y,z+.02,.1);
+      box(p,enamel,u*.85/1024*W,tall,.3,((107+u*.575)/1024-.5)*W,y,z+.02,.1);
     }
   }
   const rigs:Rig[]=[];
@@ -175,10 +173,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     if(!mini&&!back){
       // Moulded frame: corner pads, a stepped lip and stiffening ribs between them.
       for(const sx of [-1,1])for(const sy of [-1,1]){
-        disk(unit,polymer,10,1.6,sx*51.2,sy*51.2,.9,48);
-        disk(unit,rubber,8,.5,sx*51.2,sy*51.2,1.8,48);
+        disk(unit,shell,8.4,1.2,sx*51.6,sy*51.6,.9,48);
       }
-      ring(unit,shell,57,.8,.9);
     }
     const rotor=group(unit,0,0,-14);
     own.rotors.push(rotor);
@@ -213,13 +209,19 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
         box(guard,enamelBlue,1.75,1.85,.8,-5.3,4.8-i*3.12,9.4,.25);
         box(guard,enamel,10.5,1.85,.8,1,4.8-i*3.12,9.4,.25);
       }
-      guard.rotation.z=(rigs.indexOf(own)%2?-1:1)*.009;
+      guard.rotation.z=(rigs.indexOf(own)%2?-1:1.4)*.012;
     }
     for(const sign of [-1,1]) for(const side of [-1,1]){
       const u=sign*52, t=side*52;
-      bolt(guard,u,t,back?2:3.4,3.7);
-      if(!mini&&!back){const eye=group(guard,u,t,2.7); ring(eye,wire,4.7,1.2,0,28);}
-      pipe(guard,wire,1.25,[[u*.93,t*.93,2.8],[u*.86,t*.86,5],[u*.76,t*.76,6.3],[u*.46,t*.46,6.4],[u*.2,t*.2,6.4]]);
+      if(mini||back)bolt(guard,u,t,back?2:3.4,3.7);
+      else{
+        // The wire ends in an eye, and the screw clamps it to the frame.
+        const eye=group(guard,u,t,2.6); ring(eye,wire,5.1,1.2,0,36);
+        const head=group(guard,u,t,4.2); head.rotation.z=(u*1.7+t*2.3+y)%1.05;
+        nut(head,steel,4.4,2.2,0,0,.4); disk(head,socket,2,.35,0,0,1.55,6);
+        for(let i=0;i<6;i++){const r=(17+i*7.25)*Math.SQRT1_2; lens(guard,wire,1.75,1.5,sign*r,side*r,4.9);}
+      }
+      pipe(guard,wire,1.25,[[u*.915,t*.915,2.8],[u*.86,t*.86,5],[u*.76,t*.76,6.3],[u*.46,t*.46,6.4],[u*.2,t*.2,6.4]]);
     }
     for(let i=0;i<(mini?4:6);i++) ring(guard,wire,17+i*(mini?11.8:7.25),mini?1.5:.95,mini?6:4.6,mini?36:80);
     // Light spill lies on the intake plane, so perspective keeps it in the case.
@@ -272,15 +274,21 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   panel.scale.set(w/148,cap/30,1);
   box(panel,polymer,145,27,1,0,0,0,1.4);
   plate(panel,silk(portLabels()),144,27,0,0,1);
-  for(const sign of [-1,1]) bolt(panel,sign*68,0,1,2.2);
+  for(const sign of [-1,1]) bolt(panel,sign*69.4,sign*-9.4,1,1.7);
   // Rocker switch, ethernet jack, reset and two light pipes.
-  box(panel,rubber,19,17,4,-56,2,2,1.6);
-  const rocker=group(panel,-56,2,4);
+  // Snap-in switch: a flanged frame around a well, the key rocks inside it.
+  box(panel,socket,17,15,.5,-56,2,1.1);
+  for(const side of [-1,1]){
+    box(panel,jacket,2.1,18,3.6,-56+side*9,2,2.4,.7);
+    box(panel,jacket,20,2.1,3.6,-56,2+side*8,2.4,.7);
+  }
+  const rocker=group(panel,-56,2,1.6);
   // Pressed, it tips into the key light: a deep satin red stays red there.
   const keycap=metal('#c4081d',0,.62); keycap.envMapIntensity=.45; keycap.name='keycap';
-  box(rocker,keycap,15,14,4,0,0,0,1);
-  box(rocker,steel,1,4,.35,0,3,2.1);
-  const zero=group(rocker,0,-3,2.2);
+  // Two facets meeting in a shallow valley, as every rocker has.
+  for(const side of [-1,1])box(rocker,keycap,15.4,7.2,5,0,side*3.35,.6,.5).rotation.x=side*.2;
+  box(rocker,steel,1,3.6,.3,0,3.5,3.2).rotation.x=.2;
+  const zero=group(rocker,0,-3.5,3.25); zero.rotation.x=-.2;
   ring(zero,steel,1.8,.4,0,16);
   const jack=group(panel,-24,2,1);
   box(jack,socket,20,15,.6,0,0,0,.25);
@@ -297,22 +305,23 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   for(let i=0;i<8;i++){
     box(jack,gold,.8,4.6,.5,-5.25+i*1.5,-3.2,1.7,.16);
   }
-  disk(panel,rubber,4,1,8,2,1);
-  disk(panel,edge,2.4,2,8,2,2);
+  disk(panel,rubber,4,1,2,2,1);
+  disk(panel,edge,2.4,2,2,2,2);
   for(const [i,m] of [indicator,lamp].entries()){
-    disk(panel,edge,3.6,1,27+i*16,2,1);
-    disk(panel,m,2.35,2,27+i*16,2,2);
+    const seat=group(panel,18+i*15,2,1.3);
+    nut(seat,edge,4.2,1.8,0,0,0); disk(seat,socket,3.1,.3,0,0,.9);
+    lens(seat,m,2.7,2.6,0,0,.9);
   }
   const beam=(color:string)=>new T.MeshBasicMaterial({map:glowSpot,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
   const glowSpot=emitterGlow(), linkGlow=beam(red), runGlow=beam(glowColor);
   linkGlow.name=runGlow.name='air';
-  plate(panel,linkGlow,21,21,27,2,3.4); plate(panel,runGlow,21,21,43,2,3.4);
+  plate(panel,linkGlow,21,21,18,2,4.6); plate(panel,runGlow,21,21,33,2,4.6);
   const receptacle=(p:T.Group)=>{
     disk(p,edge,8.2,1.5,0,0,.75,40); disk(p,graphite,6.3,.8,0,0,1.8,40); disk(p,steel,5.3,5,0,0,3.4,40);
     for(const a of [.785,2.356,3.927,5.498])disk(p,steel,1.05,.7,7.1*Math.cos(a),7.1*Math.sin(a),1.7,12);
   };
   // Service port under a screwed dust cap.
-  const port=group(controller,w*.399,2*cap/30,deck+1); receptacle(port);
+  const port=group(controller,w*.368,2*cap/30,deck+1); receptacle(port);
   disk(port,rail,6,4.6,0,0,4.6,40); disk(port,graphite,4.6,.5,0,0,6.9,40); box(port,edge,7.4,1.5,1.2,0,0,7.2,.4).rotation.z=.5;
   for(const side of [-1,1]){
     for(const z of [rear+10,deck-10]){
@@ -344,8 +353,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   for (const sign of [-1,1]) for(const s of [-1,1]){
     const fx=sign*(w/2-17), fz=s*(d/2-23);
     box(base,graphite,28,4,43,fx,-4,fz,1.6);
-    box(base,rubber,26,3,41,fx,-6.6,fz,1.2);
-    box(base,rubber,21,5.6,36,fx,-10.2,fz,2);
+    box(base,rubber,22,8.6,36,fx,-8.7,fz,2.6);
   }
   for(const sign of [-1,1]){
     const side=layer(frame,sign*(w/2-1.5),-cap/2,0,sign*124,0,0,sign>0?.1:.15,sign*-.05);
@@ -365,7 +373,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       plate(side,print,bodyDepth*.98,bh-8,0,0,1.93);
       emblem(side,bodyDepth*.98,bh-8,1.93);
     }
-    if(!psu&&sign>0) {const k=Math.min(1,bodyDepth/250); plate(side,rating,46*k,28.75*k,bodyDepth*.02,-bh*.335,2.02);}
+    if(!psu&&sign>0) {const k=Math.min(1,bodyDepth/250); const tag=group(side,bodyDepth*.05,-bh*.335,2.05); tag.rotation.set(.006,-.008,.011); box(tag,jacket,56*k,35*k,.25,0,0,-.08); plate(tag,rating,56*k,35*k,0,0,.07);}
     if(psu&&sign>0){
       for(const pos of [-1,1]){
         box(side,edge,bodyDepth-6,1,1,0,pos*bh*.23,2);
@@ -383,9 +391,9 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     const ventCount=id==='etc'?28:id==='sc'?6:12;
     for(let j=0;j<ventCount;j++){
       const y=(j-(ventCount-1)/2)*5.7;
-      // Open slot under a pressed hood.
-      plate(side,well,bodyDepth*.105,3.9,bodyDepth*.383,y-.4,1.98);
-      box(side,hood,bodyDepth*.108,2.9,.7,bodyDepth*.383,y+1.6,2.6,.3).rotation.x=-.52;
+      // Slots punched through the sheet, with a rolled edge.
+      hole(side,well,bodyDepth*.105,3,bodyDepth*.383,y,1.96);
+      slot(side,brushed,bodyDepth*.105,3,bodyDepth*.383,y,1.98);
     }
   }
   const chips=group(frame);

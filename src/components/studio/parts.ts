@@ -34,6 +34,34 @@ export function tools() {
     item.scale.set(r,r,d);
     return item;
   }
+  // Domed lens of a light pipe.
+  function lens(p:T.Object3D,m:T.Material,r:number,d:number,x:number,y:number,z:number){
+    const item=mesh(p,die('lens',()=>new T.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2).rotateX(Math.PI/2)),m,x,y,z);
+    item.scale.set(r,r,d);
+    return item;
+  }
+  // Rim of a slot punched through sheet metal: the coined edge rolls into the hole.
+  function slot(p:T.Object3D,m:T.Material,w:number,h:number,x:number,y:number,z:number){
+    const g=die('slot'+[w,h],()=>{
+      const at:number[]=[], index:number[]=[], turns=40, steps=5, r=h/2, run=(w-h)/2;
+      for(let i=0;i<=turns;i++){
+        const a=i/turns*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+        for(let k=0;k<=steps;k++){
+          const b=k/steps*Math.PI/2, out=r+.75*(1-Math.sin(b));
+          at.push(c*out+(c>=0?run:-run),s*out,-.75*(1-Math.cos(b))+.06);
+          if(!i||!k)continue;
+          const n=i*(steps+1)+k; index.push(n-steps-2,n-1,n,n-steps-2,n,n-steps-1);
+        }
+      }
+      const b=new T.BufferGeometry();
+      b.setAttribute('position',new T.Float32BufferAttribute(at,3)); b.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(at.length/3*2),2));
+      b.setIndex(index); b.computeVertexNormals(); return b;
+    });
+    return mesh(p,g,m,x,y,z);
+  }
+  function hole(p:T.Object3D,m:T.Material,w:number,h:number,x:number,y:number,z:number){
+    return mesh(p,die('hole'+[w,h],()=>{const s=new T.Shape(), r=h/2, k=w/2-r; s.absarc(k,0,r,-Math.PI/2,Math.PI/2,false); s.absarc(-k,0,r,Math.PI/2,Math.PI*1.5,false); return new T.ShapeGeometry(s,12)}),m,x,y,z);
+  }
   function ring(p:T.Object3D,m:T.Material,r:number,t:number,z:number,n=64){
     return mesh(p,die('ring'+[r,t,n],()=>new T.TorusGeometry(r,t,6,n)),m,0,0,z);
   }
@@ -87,7 +115,7 @@ export function tools() {
     return mesh(p,g,m);
   }
   const shared=(p:T.Object3D,key:string,make:()=>T.BufferGeometry,m:T.Material)=>mesh(p,die(key,make),m);
-  return {box,disk,ring,pipe,plate,fanCase,blade,nut,mesh:shared};
+  return {box,disk,ring,pipe,plate,fanCase,blade,nut,lens,slot,hole,mesh:shared};
 }
 
 // Only siblings with identical geometry and finish are batched. Moving parts

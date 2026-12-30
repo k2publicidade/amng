@@ -119,7 +119,7 @@ def lived(t, shader, dust=.5, chips=0, corners=1.0):
     cell = node(t, 'ShaderNodeTexVoronoi', {'Vector': pos, 'Scale': 210}); seed = node(t, 'ShaderNodeSeparateColor', {0: cell.outputs['Color']}).outputs
     grain = M('MULTIPLY', M('LESS_THAN', cell.outputs['Distance'], M('MULTIPLY', seed[1], .115)), M('GREATER_THAN', seed[0], .72))
     film = M('ADD', M('MULTIPLY', M('MULTIPLY', patch, fluff), M('MULTIPLY', up, .13)), M('MULTIPLY', M('MULTIPLY', nook, fluff), .42 * corners))
-    veil = M('MINIMUM', M('MULTIPLY', M('ADD', film, M('MULTIPLY', grain, .5)), dust), .8)
+    veil = M('MINIMUM', M('MULTIPLY', M('ADD', film, M('MULTIPLY', grain, .12)), dust), .8)
     out = node(t, 'ShaderNodeMixShader', {0: veil, 1: shader, 2: node(t, 'ShaderNodeBsdfDiffuse', {'Color': (.40, .385, .36, 1)}).outputs[0]}).outputs[0]
     if chips:
         round_ = node(t, 'ShaderNodeBevel', {'Radius': 1.1 * MM}, samples=6).outputs[0]
@@ -139,6 +139,31 @@ def scan(t, file, vector, data=True):
         images[file] = bpy.data.images.load(f'{SCANS}/{file}'); images[file].colorspace_settings.name = 'Non-Color'
     n = node(t, 'ShaderNodeTexImage', {'Vector': vector}); n.image = images[file]; n.interpolation = 'Cubic'
     return node(t, 'ShaderNodeSeparateColor', {0: n.outputs[0]}).outputs[0]
+
+
+def handled(m, k=1.0, shift=(0, 0), paint=False):
+    """Lays the map of use (marks.py) over a finished sheet: scratches, prints, wiped grease, lint."""
+    t = m.node_tree; M = lambda op, a, b: node(t, 'ShaderNodeMath', {0: a, 1: b}, operation=op).outputs[0]
+    geo = node(t, 'ShaderNodeNewGeometry'); at = node(t, 'ShaderNodeSeparateXYZ', {0: geo.outputs['Position']}).outputs
+    face = node(t, 'ShaderNodeSeparateXYZ', {0: node(t, 'ShaderNodeVectorMath', {0: geo.outputs['True Normal']}, operation='ABSOLUTE').outputs[0]}).outputs
+    flat = lambda a, b, dx: node(t, 'ShaderNodeCombineXYZ', {0: M('ADD', at[a], dx + shift[0]), 1: M('ADD', at[b], dx * .7 + shift[1])}).outputs[0]
+    pick = node(t, 'ShaderNodeMix', {0: M('GREATER_THAN', face[0], .7), 4: flat(0, 2, .11), 5: flat(1, 2, .31)}, data_type='VECTOR').outputs[1]
+    pick = node(t, 'ShaderNodeMix', {0: M('GREATER_THAN', face[2], .7), 4: pick, 5: flat(0, 1, .23)}, data_type='VECTOR').outputs[1]
+    if 'marks.png' not in images: images['marks.png'] = bpy.data.images.load(f'{SCANS}/marks.png'); images['marks.png'].colorspace_settings.name = 'Non-Color'
+    tex = node(t, 'ShaderNodeTexImage', {'Vector': node(t, 'ShaderNodeMapping', {'Vector': pick, 'Scale': (2, 2, 1)}).outputs[0]}); tex.image = images['marks.png']
+    c = node(t, 'ShaderNodeSeparateColor', {0: tex.outputs[0]}).outputs
+    p = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED')
+    of = lambda q: q.links[0].from_socket if q.links else (tuple(q.default_value) if q.type == 'RGBA' else q.default_value)
+    rough = of(p.inputs['Roughness'])
+    t.links.new(M('ADD', rough, M('ADD', M('MULTIPLY', c[1], .17 * k), M('MULTIPLY', c[0], .22 * k))), p.inputs['Roughness'])
+    base = of(p.inputs['Base Color'])
+    dim = node(t, 'ShaderNodeMix', {0: M('MULTIPLY', c[1], (.10 if paint else .16) * k), 6: base, 7: (.16, .155, .15, 1)}, data_type='RGBA').outputs[2]
+    cut = node(t, 'ShaderNodeMix', {0: M('MULTIPLY', c[0], (.55 if paint else .38) * k), 6: dim, 7: (.42, .42, .43, 1) if paint else (.9, .9, .9, 1)}, data_type='RGBA').outputs[2]
+    t.links.new(cut, p.inputs['Base Color'])
+    out = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'); last = out.inputs['Surface'].links[0].from_socket
+    up = span(t, node(t, 'ShaderNodeSeparateXYZ', {0: geo.outputs['True Normal']}).outputs[2], .2, .9, .22, .8)
+    lint = node(t, 'ShaderNodeMixShader', {0: M('MULTIPLY', M('MULTIPLY', c[2], up), k), 1: last, 2: node(t, 'ShaderNodeBsdfDiffuse', {'Color': (.5, .48, .45, 1)}).outputs[0]}).outputs[0]
+    t.links.new(lint, out.inputs['Surface'])
 
 
 def spun(t, axes, tile, turn=0, shift=0):
@@ -196,7 +221,8 @@ def glow(m, color, seen, cast, body='#c9ccd2', lens=False):
     t = clear(m)
     eye = node(t, 'ShaderNodeLightPath').outputs['Is Camera Ray']
     face = node(t, 'ShaderNodeLayerWeight', {'Blend': .5}).outputs['Facing']
-    seen = node(t, 'ShaderNodeMath', {0: span(t, face, .02, .45, 3.2, .55), 1: seen}, operation='MULTIPLY').outputs[0] if lens else seen
+    seen = node(t, 'ShaderNodeMath', {0: node(t, 'ShaderNodeMath', {0: span(t, face, 0, .5, 1, 0), 1: 2.4}, operation='POWER').outputs[0], 1: seen}, operation='MULTIPLY').outputs[0] if lens else seen
+    if lens: seen = node(t, 'ShaderNodeMath', {0: node(t, 'ShaderNodeMath', {0: seen, 1: 5.5}, operation='MULTIPLY').outputs[0], 1: .5}, operation='ADD').outputs[0]
     power = node(t, 'ShaderNodeMix', {0: eye, 2: cast, 3: seen}).outputs[0]
     p = node(t, 'ShaderNodeBsdfPrincipled', {'Base Color': linear(body), 'Roughness': .25, 'Emission Color': linear(color), 'Emission Strength': power})
     node(t, 'ShaderNodeOutputMaterial', {'Surface': p.outputs[0]})
@@ -206,17 +232,17 @@ def diffuser(m, color, seen, cast):
     """Eighteen LEDs behind a milky ring: bright cores, saturated valleys."""
     t = clear(m)
     xyz = node(t, 'ShaderNodeSeparateXYZ', {0: node(t, 'ShaderNodeTexCoord').outputs['Object']})
-    turn = node(t, 'ShaderNodeMath', {0: xyz.outputs[2], 1: xyz.outputs[0]}, operation='ARCTAN2').outputs[0]
+    turn = node(t, 'ShaderNodeMath', {0: node(t, 'ShaderNodeMath', {0: xyz.outputs[2], 1: xyz.outputs[0]}, operation='ARCTAN2').outputs[0], 1: node(t, 'ShaderNodeMath', {0: node(t, 'ShaderNodeObjectInfo').outputs['Random'], 1: .52}, operation='MULTIPLY').outputs[0]}, operation='ADD').outputs[0]
     wave = node(t, 'ShaderNodeMath', {0: node(t, 'ShaderNodeMath', {0: turn, 1: 12}, operation='MULTIPLY').outputs[0]}, operation='COSINE').outputs[0]
     core = node(t, 'ShaderNodeLayerWeight', {'Blend': .5}).outputs['Facing']
     M2 = lambda op, a, b: node(t, 'ShaderNodeMath', {0: a, 1: b}, operation=op).outputs[0]
     drift = node(t, 'ShaderNodeTexNoise', {'Vector': node(t, 'ShaderNodeVectorMath', {0: node(t, 'ShaderNodeNewGeometry').outputs['Position'], 1: (1, 1, 1)}, operation='ADD').outputs[0], 'Scale': 17, 'Detail': 2}).outputs[0]
-    look = node(t, 'ShaderNodeMath', {0: M2('MULTIPLY', span(t, wave, -.6, 1, .42, 1.75), span(t, drift, .36, .64, .72, 1.25)), 1: M2('ADD', span(t, core, .1, .62, 1.7, .35), span(t, core, .04, .26, 2.6, 0))}, operation='MULTIPLY').outputs[0]
+    look = node(t, 'ShaderNodeMath', {0: M2('MULTIPLY', M2('ADD', M2('MULTIPLY', M2('POWER', span(t, wave, -1, 1, 0, 1), 4.0), 2.9), .13), span(t, drift, .36, .64, .72, 1.25)), 1: M2('ADD', span(t, core, .1, .62, 1.7, .35), span(t, core, .04, .26, 2.6, 0))}, operation='MULTIPLY').outputs[0]
     eye = node(t, 'ShaderNodeLightPath').outputs['Is Camera Ray']
     # Far mirror rays (the polished floor) see the ring at full output; the cavity around it does not.
     path = node(t, 'ShaderNodeLightPath').outputs
     far = node(t, 'ShaderNodeMath', {0: path['Is Glossy Ray'], 1: span(t, path['Ray Length'], .04, .09, 0, 1)}, operation='MULTIPLY').outputs[0]
-    cast = node(t, 'ShaderNodeMix', {0: far, 2: cast, 3: cast * .5}).outputs[0]
+    cast = node(t, 'ShaderNodeMix', {0: far, 2: cast, 3: cast * .28}).outputs[0]
     power = node(t, 'ShaderNodeMix', {0: eye, 2: cast, 3: node(t, 'ShaderNodeMath', {0: look, 1: seen}, operation='MULTIPLY').outputs[0]}).outputs[0]
     p = node(t, 'ShaderNodeBsdfPrincipled', {'Base Color': linear('#3a3a3c'), 'Roughness': .3, 'Emission Color': linear(color), 'Emission Strength': power})
     node(t, 'ShaderNodeOutputMaterial', {'Surface': p.outputs[0]})
@@ -227,7 +253,7 @@ def smoke(m):
     t = clear(m); M = lambda op, a, b=0: node(t, 'ShaderNodeMath', {0: a, 1: b}, operation=op).outputs[0]
     pos = node(t, 'ShaderNodeTexCoord').outputs['Object']
     cloud = node(t, 'ShaderNodeTexNoise', {'Vector': pos, 'Scale': .09, 'Detail': 4}).outputs[0]
-    p = node(t, 'ShaderNodeBsdfPrincipled', {'Base Color': (.018, .018, .019, 1), 'Roughness': span(t, cloud, .35, .65, .24, .4), 'Specular IOR Level': .7})
+    p = node(t, 'ShaderNodeBsdfPrincipled', {'Base Color': (.05, .05, .053, 1), 'Roughness': span(t, cloud, .35, .65, .42, .55), 'Specular IOR Level': .5})
     node(t, 'ShaderNodeOutputMaterial', {'Surface': p.outputs[0]})
 
 
@@ -251,7 +277,7 @@ def ink(m, gloss=.75):
     fine = node(t, 'ShaderNodeTexNoise', {'Vector': here, 'Scale': 1500, 'Detail': 3}).outputs[0]
     lines = node(t, 'ShaderNodeTexNoise', {'Vector': node(t, 'ShaderNodeMapping', {'Vector': here, 'Scale': (7, 7, 4200)}).outputs[0], 'Scale': 1, 'Detail': 4, 'Roughness': .7}).outputs[0]
     cloud = node(t, 'ShaderNodeTexNoise', {'Vector': here, 'Scale': 34, 'Detail': 4}).outputs[0]
-    value = {'print': .62, 'logo': .13, 'ports': .55, 'rating': .42}.get(name, .6); sat = {'print': .8, 'logo': .85}.get(name, 1)
+    value = {'print': .58, 'logo': .10, 'ports': .55, 'rating': .42}.get(name, .6); sat = {'print': .66, 'logo': .5}.get(name, 1)
     tone = M('MULTIPLY', M('MULTIPLY', span(t, cloud, .35, .65, .86, 1.1), span(t, lines, .3, .7, .9, 1.08) if name == 'print' else 1.0), value)
     col = node(t, 'ShaderNodeHueSaturation', {'Saturation': sat, 'Value': tone, 'Color': tex.outputs[0]}).outputs[0]
     rough = {'print': .37, 'logo': .34, 'ports': .55, 'rating': .34}.get(name, .5)
@@ -292,19 +318,17 @@ def perforated(m):
 dark = model in ('etc', 'kda')
 FINISH = {
     'steel': lambda m: coat(m, '#a9aaac', 1, .38, swing=.3, tone=.3, life=.7),
-    'mesh': perforated, 'enamel': lambda m: coat(m, '#8e0d16', 0, .34, swing=.12, bevel=.35, clear_coat=.4, life=.5, corners=0), 'enamelBlue': lambda m: coat(m, '#132a8a', 0, .34, swing=.12, bevel=.35, clear_coat=.4, life=.5, corners=0),
+    'mesh': perforated, 'enamel': lambda m: coat(m, '#7d1a20', 0, .4, swing=.12, bevel=.35, clear_coat=.4, life=.5, corners=0), 'enamelBlue': lambda m: coat(m, '#1f2c62', 0, .4, swing=.12, bevel=.35, clear_coat=.4, life=.5, corners=0),
     'sleeve': braid, 'gold': lambda m: coat(m, '#c79a45', 1, .3),
-    'wire': lambda m: coat(m, '#0c0c0d', 0, .32, swing=.1, grain=.006, size=600),
+    'wire': lambda m: coat(m, '#8f8d88', 1, .24, swing=.24, tone=.2, grain=.01, size=500, life=.7, corners=.6),
     'edge': lambda m: coat(m, '#85868a', 1, .28, swing=.14),
     'alloy': lambda m: coat(m, '#4a4a4c' if dark else '#b4b5b7', 1, .36, brushed=1, grain=.012, scratches=.12),
-    'lid': lambda m: sheet_metal(m, '#3c3c3e' if dark else '#a8a9ac', (1, 0), .36),
-    'brushed': lambda m: sheet_metal(m, '#2a2a2c' if dark else '#b6b7ba', (1, 2), .34),
+    'lid': lambda m: sheet_metal(m, '#3c3c3e' if dark else '#a8a9ac', (1, 0), .30),
+    'brushed': lambda m: sheet_metal(m, '#2a2a2c' if dark else '#b6b7ba', (1, 2), .26),
     'rail': lambda m: coat(m, '#434345' if dark else '#a6a7a9', 1, .32, swing=.14, life=.9),
-    'louvre': lambda m: coat(m, '#343436' if dark else '#6d6e70', 1, .42),
-    'hood': lambda m: coat(m, '#2c2c2e' if dark else '#77787a', 1, .42),
-    'graphite': lambda m: coat(m, '#38393a', .8, .36, grain=.02, size=1500, tone=.12, swing=.2, bevel=.9, scratches=.3, dusty=.02, life=1.0, chips=.9),
-    'polymer': lambda m: coat(m, '#141416', 0, .62, grain=.05, size=1000, tone=.15, swing=.12, bevel=.6, dusty=.01, life=1.0, corners=0),
-    'satin': lambda m: coat(m, '#1c1c1e', 0, .46, grain=.03, size=1700, tone=.08, swing=.1, bevel=1.2, dusty=.01, life=1.15, chips=.35),
+    'graphite': lambda m: coat(m, '#38393a', .8, .36, grain=.02, size=1500, tone=.12, swing=.2, bevel=.6, scratches=.1, dusty=.03, life=1.35, chips=1.0),
+    'polymer': lambda m: coat(m, '#141416', 0, .62, grain=.05, size=1000, tone=.15, swing=.12, bevel=.6, dusty=.014, life=1.4, corners=.35),
+    'satin': lambda m: coat(m, '#1c1c1e', 0, .46, grain=.03, size=1700, tone=.08, swing=.1, bevel=1.2, dusty=.014, life=1.5, chips=.5),
     'gloss': dome,
     'rubber': lambda m: coat(m, '#101011', 0, .72, grain=.09, size=520, bevel=1.5, dusty=.008, life=1.1),
     'cave': lambda m: coat(m, '#050506', 0, .95), 'jacket': lambda m: coat(m, '#151516', 0, .42, grain=.01, bevel=.3),
@@ -316,6 +340,8 @@ FINISH = {
     'led': lambda m: emit(m, LED, 0), 'light': lambda m: diffuser(m, LED, .8 if ON else 0, 4.5 if ON else 0),
     'indicator': lambda m: glow(m, '#ff1a2c', 1.9 if ON else 0, 14 if ON else 0, '#30040a', lens=True), 'lamp': lambda m: glow(m, LED, 1.9 if ON else 0, 14 if ON else 0, '#2a2a2c', lens=True),
 }
+# How much each sheet has been handled: strength, place on the map, painted or bare.
+USED = {'lid': (1.7, (.03, .02)), 'brushed': (.75, (.27, .16)), 'alloy': (.8, (.12, .4)), 'graphite': (.8, (.41, .07), True), 'polymer': (.5, (.2, .3), True), 'satin': (.7, (.05, .33), True), 'gloss': (.8, (.36, .12), True)}
 # Taller rubber feet: a gap under the case that light can enter.
 LIFT = .0075
 root.location.z += LIFT
@@ -341,6 +367,7 @@ for o in parts:
         if m.name in seen: continue
         seen.add(m.name)
         (FINISH.get(key) or (lambda m: coat(m, '#c4081d', 0, .34, bevel=.8)))(m)
+        if key in USED: handled(m, *USED[key])
 
 # Rotors turn for real during the open shutter.
 scene.render.use_motion_blur = True; scene.render.motion_blur_shutter = .5
@@ -453,7 +480,7 @@ def concrete(name, dim, polish, sheen, joint, relief, sealed=0):
         # A resin seal over the slab, walked on: it mirrors the room where it is intact and turns dull where it is worn.
         film = node(t, 'ShaderNodeBump', {'Height': M('ADD', N(pos, 5, 4, .55), M('MULTIPLY', small, .05)), 'Distance': .0011, 'Strength': .5}).outputs[0]
         p.inputs['Coat Weight'].default_value = sealed; p.inputs['Coat IOR'].default_value = 1.5
-        t.links.new(M('ADD', M('MULTIPLY', worn, .12), M('ADD', .03, M('MULTIPLY', specks, .3))), p.inputs['Coat Roughness']); t.links.new(film, p.inputs['Coat Normal'])
+        t.links.new(M('ADD', M('MULTIPLY', worn, .2), M('ADD', .085, M('MULTIPLY', specks, .3))), p.inputs['Coat Roughness']); t.links.new(film, p.inputs['Coat Normal'])
     node(t, 'ShaderNodeOutputMaterial', {'Surface': p.outputs[0]}); return m
 
 
@@ -485,6 +512,7 @@ area(level * .95 - right * .95 + up * .8, (.55, 1.1), 26)                    # k
 # Where the hero camera sees each sheet mirrored: put a card there, off centre, so it fades across.
 sheet = Vector((toward.x, -toward.y, -toward.z)); lids = Vector((-toward.x, -toward.y, toward.z))
 area(sheet * 1.15 + Vector((-.1, .30, .11)), (.85, .7), 9.5, Vector((s['width'] * MM / 2, 0, 0)))    # printed side
+area(Vector((toward.x, -toward.y, toward.z)) * 1.25 + Vector((-.05, .1, .12)), (.7, .45), 1.7, Vector((s['width'] * MM / 2, 0, 0)))    # what the floor sees in the printed side
 area(lids * 1.2 + up * .34, (.55, .4), 2.6, Vector((0, 0, .14)))              # lid
 house = area(level * 1.0 - right * 1.15 + up * 1.25, (.32, .32), 25, Vector((0, 0, GROUND)), only=False)   # the key on the room: one clear shadow, to the right
 area(right * 1.25 + level * .85 + up * .45, (.6, 1.4), 14)                   # soft fill from the right
@@ -527,6 +555,31 @@ plug = wall + right * .60 + level * .045 + up * (GROUND + .165)
 low = GROUND + .0042
 flat3 = lambda a, b: Vector((*(level * a + right * b).xy, low))
 cable([tail, tail + Vector((.004, .045, .002)), tail + Vector((.03, .10, -.02)), Vector((tail.x + .09, tail.y + .125, low)), flat3(-.40, .40), flat3(-.54, .52), flat3(-.86, .585), flat3(-1.10, .58), flat3(-1.38, .59), wall + right * .60 + level * .075 + up * (GROUND + .08), plug + level * .02 + up * -.05, plug], .0040, cord_m)
+gold = [o.matrix_world @ Vector(c) for o in parts if kind(o) == 'gold' for c in o.bound_box]
+if gold:
+    # A patch lead in the jack: a machine that runs is a machine that is plugged into the network.
+    jack = sum(gold, Vector()) / len(gold); face = min(v.y for v in gold)
+    # Everything below is in units of the jack (its eight contacts span 11.3 of them).
+    k = (max(v.x for v in gold) - min(v.x for v in gold)) / 11.3; mid = jack.z + 2.75 * k
+    lead, boot = solid('lead', '#77797c', .5, grain=.02, life=.6, corners=0), solid('boot', '#4c4e52', .5, grain=.03, life=.6, corners=0)
+    clear_m = bpy.data.materials.new('clear'); t = clear(clear_m)
+    node(t, 'ShaderNodeOutputMaterial', {'Surface': node(t, 'ShaderNodeBsdfPrincipled', {'Base Color': (.9, .92, .93, 1), 'Roughness': .12, 'IOR': 1.58, 'Transmission Weight': .82}).outputs[0]})
+
+    def brick(at, size, m, bevel, turn_=0):
+        bpy.ops.mesh.primitive_cube_add(size=1); q = bpy.context.object; q.scale = [v * k for v in size]; bpy.ops.object.transform_apply(scale=True)
+        w_ = q.modifiers.new('b', 'BEVEL'); w_.width = bevel * k; w_.segments = 3; q.location = (jack.x + at[0] * k, face + at[1] * k, mid + at[2] * k); q.rotation_euler.x = turn_; q.data.materials.append(m); return q
+
+    brick((0, -3.5, -.2), (15.6, 17, 10.2), clear_m, .5)                       # polycarbonate shell, half of it outside
+    for n in range(8): brick((-5.25 + n * 1.5, -8.5, -.8), (.95, 8, .95), solid(f'pair{n}', ('#c8762c', '#d8d2c6', '#2c7a3c', '#3a5fa8', '#d8d2c6', '#2f6b35', '#8a5a34', '#d8d2c6')[n], .5), .3)
+    brick((0, -6, 6.6), (6, 17, 1.1), clear_m, .3, -.16)                       # latch
+    brick((0, -17, -.2), (14.6, 12, 10.6), boot, 1.6)
+    for n in range(4): brick((0, -25.5 - n * 2.6, -.2), (11 - n * 1.0, 1.7, 8.6 - n * .75), boot, .7)
+    brick((0, -29, -.2), (6.8, 12, 5.8), boot, 1.4)
+    left = -(s['width'] / 2 + s['psu'] / 2) * MM; low2 = GROUND + .0030
+    nose = face - 32 * k; mid -= .2 * k
+    cable([(jack.x, nose, mid), (jack.x, nose - .012, mid), (jack.x - .006, nose - .030, mid - .003), (jack.x - .030, nose - .036, mid - .016), (left - .020, nose - .020, mid - .055), (left - .040, face - .024, mid - .12),
+(left - .052, face - .018, GROUND + .10), (left - .060, face - .010, GROUND + .035), (left - .078, face + .006, low2), (left - .112, face + .020, low2), (left - .150, face + .052, low2),
+           (left - .168, face + .105, low2), (left - .158, face + .165, low2), (left - .166, face + .215, low2), (left - .140, face + .30, low2), (left - .13, face + .42, low2), (left - .20, face + .60, low2), (left - .34, face + .80, low2)], .0031, lead)
 block(wall + right * .60 + level * .022 + up * (GROUND + .185), (.085, .044, .13), box_m)
 block(plug + level * .012, (.045, .05, .045), cord_m)
 for dx in (0, .055):
@@ -565,7 +618,7 @@ around = node(t, 'ShaderNodeMapping', {'Vector': node(t, 'ShaderNodeTexCoord').o
 sky = node(t, 'ShaderNodeTexEnvironment', {'Vector': around}); sky.image = bpy.data.images.load(f'{SCANS}/large_corridor_1k.hdr')
 grey = node(t, 'ShaderNodeHueSaturation', {'Saturation': .25, 'Color': sky.outputs[0]}).outputs[0]
 ray = node(t, 'ShaderNodeLightPath').outputs
-power = node(t, 'ShaderNodeMath', {0: ray['Is Glossy Ray'], 1: float(flag('--env', .5))}, operation='MULTIPLY').outputs[0]
+power = node(t, 'ShaderNodeMath', {0: ray['Is Glossy Ray'], 1: float(flag('--env', 1.1))}, operation='MULTIPLY').outputs[0]
 power = node(t, 'ShaderNodeMath', {0: power, 1: .01}, operation='ADD').outputs[0]
 node(t, 'ShaderNodeOutputWorld', {'Surface': node(t, 'ShaderNodeBackground', {'Color': grey, 'Strength': power}).outputs[0]})
 
@@ -600,7 +653,7 @@ for o in parts:
     if kind(o) == 'carbon': blades.objects.link(o)
     if kind(o) in ('polymer', 'wire', 'steel', 'rubber'): frames.objects.link(o)
 for g, (c, rad) in centre.items():
-    L = bpy.data.lights.new('throw', 'POINT'); L.shadow_soft_size = rad * 1.0; L.energy = .85 * (rad / .053) ** 2
+    L = bpy.data.lights.new('throw', 'POINT'); L.shadow_soft_size = rad * 1.0; L.energy = .42 * (rad / .053) ** 2
     t = bpy.data.objects.new('throw', L); scene.collection.objects.link(t); t.location = c + Vector((0, -rad * .5, 0))
     t.visible_camera = t.visible_glossy = False; t.lightgroup = g
     t.light_linking.receiver_collection = room
@@ -634,7 +687,7 @@ r = scene.render
 r.resolution_x, r.resolution_y, r.resolution_percentage = W, H, 100
 r.use_persistent_data = True
 cy = scene.cycles
-cy.samples = int(flag('--samples', 20)); cy.use_adaptive_sampling = True; cy.adaptive_threshold = .03
+cy.samples = int(flag('--samples', 64)); cy.use_adaptive_sampling = True; cy.adaptive_threshold = .03
 cy.use_denoising = False; layer.cycles.denoising_store_passes = True
 cy.sample_clamp_indirect = 5; cy.max_bounces = 7; cy.diffuse_bounces = 3; cy.glossy_bounces = 4; cy.transparent_max_bounces = 12
 
@@ -706,7 +759,7 @@ for name, shot in SHOTS[model].items():
     faces = shot.get('faces', list(centre))
     if name == 'hero':
         shoot('hero', shot); box = fans_box(shot, list(centre))
-        for i in range(int(flag('--phases', 8))): shoot(f'hero_spin{i}', shot, phase=i / int(flag('--phases', 8)), blur=.3, crop=box)
+        for i in range(int(flag('--phases', 8))): shoot(f'hero_spin{i}', shot, phase=i / int(flag('--phases', 8)), blur=float(flag('--blur', .24)), crop=box)
         continue
     shoot(name + '_off', shot, on=False)
     if shot.get('switch'): shoot(name, shot, on=True)
