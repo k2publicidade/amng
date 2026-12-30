@@ -13,8 +13,8 @@ from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 SIZE, MARGIN = 384, 620            # MARGIN must match floorMargin in catalog.ts
-LIGHTS = [((-375, 490, 660), 9, .24), ((2, 3, -5), 6, .52)]   # direction, radius in degrees, weight
-AMBIENT = .24
+LIGHTS = [((-375, 490, 660), 9, .18), ((2.7, 5.6, -4.2), 5, .6)]   # direction, radius in degrees, weight
+AMBIENT = .22
 rng = np.random.default_rng(4)
 
 

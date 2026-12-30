@@ -257,10 +257,9 @@
 /* Taller than the stage, with the foot of the wall in the same place, so the
    camera can rise and fall without running out of photograph. */
 @container showroom (min-width:791px) { .showroom-stage .studio-room { inset:-9.1% 0 auto; height:116%; background-size:100% 100% } }
-/* A soft pool of light on the concrete around the feet. Without it the floor is
-   too dark for the cast shadow and the contact to be read. */
-@container showroom (min-width:791px) { .showroom-stage .studio-room::after {
-  content:""; position:absolute; inset:0;
-  background:radial-gradient(ellipse 31% 17% at 60% 82%,#ffffff2e,#ffffff14 48%,transparent 74%);
-} }
+/* The lamp of the room also reaches the concrete around the machine: the same
+   photograph, exposed higher under a soft mask. The cast shadow is read on it. */
+.studio-room::before,.studio-room::after { content:""; position:absolute; inset:0; background:inherit; filter:brightness(3) contrast(.94) saturate(.35);
+  --pool:radial-gradient(ellipse 32% 24% at 60% 80%,#000c,#0008 45%,transparent 100%); -webkit-mask:var(--pool); mask:var(--pool) }
+.studio-room::before { filter:brightness(6.5) contrast(.94) saturate(.1); --pool:radial-gradient(ellipse 25% 23% at 39% 80%,#000,#000a 50%,transparent 100%) }
 @container showroom (max-width:790px) { .studio-room { transform-origin:50% 48% } }
