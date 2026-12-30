@@ -250,5 +250,8 @@
 
 /* The engine moves the photographed room with the camera. The origin is the
    foot of the wall right behind the machine. */
-.studio-room { transform-origin:65.5% 63.7%; will-change:transform }
+.studio-room { transform-origin:65.5% 62.7%; will-change:transform }
+/* Taller than the stage, with the foot of the wall in the same place, so the
+   camera can rise and fall without running out of photograph. */
+@container showroom (min-width:791px) { .showroom-stage .studio-room { inset:-9.1% 0 auto; height:116%; background-size:100% 100% } }
 @container showroom (max-width:790px) { .studio-room { transform-origin:50% 48% } }

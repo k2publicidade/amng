@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { buildMachine, exploded } from './machine';
-import { studioLight, red } from './finish';
+import { studioLight } from './finish';
 import { passes } from './realism';
 import { bootDuration, confirmedBootDuration, type ModelId } from './catalog';
 
@@ -43,11 +43,9 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
   key.shadow.normalBias=.36;
   key.shadow.radius=1.7;
   let lastShadow=-1;
-  const kick=new T.PointLight(red,6500,280);
-  kick.position.set(140,-190,-243);
-  // Two lights here, the lamp and the ring inside the machine. Everything
+  // One light here, the lamp and the ring inside the machine. Everything
   // softer belongs to the environment: each extra light is paid per pixel.
-  scene.add(key,kick);
+  scene.add(key);
   if(!passes.sky){scene.environment=null;scene.add(new T.AmbientLight(0x9a9a9a,1.6))}
   let machine=buildMachine(initial.plan,invalidate);
   scene.add(machine.root);
@@ -72,7 +70,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     const level=floor.position.y;
     mirror.visible=mirrorOn;
     if(!mirror.visible)return;
-    uniforms.strength.value=1.2-.75*open; uniforms.lift.value=open;
+    uniforms.strength.value=1.42-.95*open; uniforms.lift.value=open;
     camera.updateMatrixWorld();
     const still=lastView.equals(camera.matrixWorld);
     lastView.copy(camera.matrixWorld);
@@ -99,6 +97,8 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
   // Where the foot of the back wall lands on screen, in the plane that holds the
   // camera and the machine: height in pixels and distance along the view axis.
   const wallAt=1500;
+  // Photograph left over outside the stage, measured on resize.
+  const cover={width:0,height:0,above:0,below:0,x:.655,y:.627};
   function wallFoot(elevation:number,distance:number,aimedAt:number){
     const cos=Math.cos(elevation), sin=Math.sin(elevation);
     const back=-wallAt-distance*cos, down=machine.floor.position.y-aimedAt-distance*sin;
@@ -131,6 +131,12 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     camera.aspect=width/height;
     renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.2),width<680?1.6:1.8,1560/width,1450/height)*quality);
     renderer.setSize(width,height,false);
+    const stage=room?.parentElement;
+    if(room&&stage){
+      const [x,y]=getComputedStyle(room).transformOrigin.split(' ').map(parseFloat);
+      Object.assign(cover,{width:room.offsetWidth,height:room.offsetHeight,above:-room.offsetTop,
+        below:room.offsetTop+room.offsetHeight-stage.clientHeight,x:x/room.offsetWidth,y:y/room.offsetHeight});
+    }
     const reach=Math.min(640,Math.round(height*.62*quality));
     mirrored.setSize(Math.max(64,Math.round(reach*width/height)),Math.max(64,reach));
     lastView.identity();
@@ -265,11 +271,11 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     if(room){
       const rest=wallFoot(.235,radius,-s.height*.035), now=wallFoot(elevation,reached,target.y);
       const scale=T.MathUtils.clamp(rest.depth/now.depth,1,1.7);
-      const spare=(scale-1)*height*.36+height*.035;
-      const shiftY=T.MathUtils.clamp(now.y-rest.y+slide,-spare,spare);
+      const grown=(scale-1)*cover.height, wide=(scale-1)*cover.width;
+      const shiftY=T.MathUtils.clamp(now.y-rest.y+slide,-Math.max(0,cover.below+grown*(1-cover.y)),Math.max(0,cover.above+grown*cover.y));
       // Only the cinematic arc is a camera move. Dragging turns the machine itself.
-      const arc=(angle-yaw)*cinema*-.2*width, side=(scale-1)*width*.42;
-      room.style.transform='translate3d('+T.MathUtils.clamp(arc,-side,side).toFixed(1)+'px,'+shiftY.toFixed(1)+'px,0) scale('+scale.toFixed(4)+')';
+      const arc=T.MathUtils.clamp((angle-yaw)*cinema*-.2*width,-wide*(1-cover.x),wide*cover.x);
+      room.style.transform='translate3d('+arc.toFixed(1)+'px,'+shiftY.toFixed(1)+'px,0) scale('+scale.toFixed(4)+')';
     }
     try {reflectFloor();renderer.render(scene,camera)} catch {fail();return}
     if(expanded)marks.forEach((mark,i)=>{

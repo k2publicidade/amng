@@ -177,7 +177,7 @@ export function floorMirror(id:ModelId){
         float fresnel=.035+.965*pow(1.-facing,5.);
         float polish=mix(.55,1.1,smoothstep(.3,.7,broad.r))*mix(.8,1.1,fine);
         // Little light reaches the last centimetres under the case.
-        float open=mix(.22,1.,smoothstep(0.,62.,gap+lift*62.));
+        float open=mix(.1,1.,smoothstep(0.,88.,gap+lift*88.));
         vec3 light=min(c.rgb,vec3(.9))*fresnel*polish*strength*open*exp(-gap/250.);
         gl_FragColor=vec4(light,1.);
         #include <tonemapping_fragment>
@@ -193,9 +193,9 @@ export const floorSize=(id:ModelId)=>{
 
 /** Dust pulled through the light in front of the intakes, plus a few idle motes. */
 export function airborne(id:ModelId,intakes:number[],size:number){
-  const s=models[id], count=108, position=new Float32Array(count*3), traits=new Float32Array(count*4);
+  const s=models[id], count=70, position=new Float32Array(count*3), traits=new Float32Array(count*4);
   for(let i=0;i<count;i++){
-    const drawn=i<78, a=hash(i,1,9)*Math.PI*2, r=Math.sqrt(hash(i,2,9));
+    const drawn=i<46, a=hash(i,1,9)*Math.PI*2, r=Math.sqrt(hash(i,2,9));
     if(drawn)position.set([Math.cos(a)*r,Math.sin(a)*r,intakes[i%intakes.length]],i*3);
     else position.set([120+hash(i,3,9)*380,(hash(i,4,9)-.3)*s.height*1.2,(hash(i,5,9)-.8)*460],i*3);
     traits.set([hash(i,6,9),hash(i,7,9),hash(i,8,9)**4,drawn?1:0],i*4);
@@ -214,7 +214,7 @@ export function airborne(id:ModelId,intakes:number[],size:number){
           float c=fract(traits.x+flow*(.16+.2*traits.y));float reach=pow(c,1.9);
           float wide=mix(1.4,.62,reach);float turn=reach*reach*2.2;
           vec2 q=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*position.xy;
-          p=vec3(face.x+q.x*face.z*wide,position.z+q.y*face.z*wide,face.y+mix(120.+70.*traits.y,-4.,reach));
+          p=vec3(face.x+q.x*face.z*wide,position.z+q.y*face.z*wide,face.y+mix(88.+44.*traits.y,-4.,reach));
           life=smoothstep(0.,.22,c)*(1.-smoothstep(.9,1.,c))*draw;vBlue=smoothstep(.35,1.,reach);life*=mix(.12,1.,smoothstep(.05,.6,reach));
         }else{
           float t=clock*.05+traits.x*6.283;
@@ -263,16 +263,31 @@ export const hazeCone=()=>new T.CylinderGeometry(50,82,128,56,1,true).rotateX(-M
 export function occlusionMaps(){
   const make=(w:number,h:number,alpha:(u:number,v:number)=>number)=>{
     const data=new Uint8Array(w*h*4);
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++)data[(y*w+x)*4+3]=255*T.MathUtils.clamp(alpha((x+.5)/w,(y+.5)/h),0,1);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set([255,255,255,255*T.MathUtils.clamp(alpha((x+.5)/w,(y+.5)/h),0,1)],(y*w+x)*4);
     const map=new T.DataTexture(data,w,h,T.RGBAFormat);
     map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
     return map;
   };
   return {
     strip:make(32,64,(u,v)=>.86*v**2.6*Math.min(1,Math.min(u,1-u)*14)),
+    // The red skirting line catches the lower rear of the case as a band.
+    wash:make(64,64,(u,v)=>.9*(1-v)**2.4*T.MathUtils.smoothstep(u,.08,1)),
     spot:make(64,64,(u,v)=>.8*(1-T.MathUtils.smoothstep(Math.hypot(u-.5,v-.5)*2,.35,1))),
   };
 }
 
 /** Short halo around a panel LED. */
 export const emitterGlow=()=>polar(64,r=>[1,Math.max(0,Math.exp(-r*r*7)*1.05-.05)]);
+
+/** Eighteen LEDs behind the diffuser: brighter over each one, never past the brand blue. */
+export function ringLeds(){
+  const n=512, data=new Uint8Array(n*4);
+  for(let i=0;i<n;i++){
+    const over=.5+.5*Math.cos(i/n*Math.PI*2*18), drift=.5+.5*Math.sin(i/n*Math.PI*2+.6);
+    const v=255*(.46+.42*over**2+.12*drift);
+    data.set([v,v,v,255],i*4);
+  }
+  const map=new T.DataTexture(data,n,1,T.RGBAFormat);
+  map.wrapS=T.RepeatWrapping;map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
+  return map;
+}

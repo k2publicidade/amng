@@ -43,13 +43,16 @@ export function tools() {
   function fanCase(p:T.Object3D,m:T.Material,seed=0){
     const g=die('case'+seed,()=>{
       const profile=new T.Shape();
-      const outline=[[-52,60],[52,60],[60,52],[60,-52],[52,-60],[-52,-60],[-60,-52],[-60,52]];
-      outline.forEach(([x,y],i)=>i ? profile.lineTo(x,y):profile.moveTo(x,y));
-      profile.closePath();
+      const half=60, bend=9;
+      profile.moveTo(-half+bend,half);
+      for(const [x,y,u,v] of [[1,1,0,-1],[1,-1,-1,0],[-1,-1,0,1],[-1,1,1,0]]){
+        profile.lineTo(x*half-(u?0:x*bend),y*half-(u?y*bend:0));
+        profile.quadraticCurveTo(x*half,y*half,x*half+u*bend,y*half+v*bend);
+      }
       const hole=new T.Path();
       hole.absarc(0,0,55,0,2*Math.PI,false);
       profile.holes.push(hole);
-      const solid=new T.ExtrudeGeometry(profile,{depth:28,bevelSize:1.1,bevelThickness:1,bevelSegments:2,curveSegments:36}).translate(0,0,-28);
+      const solid=new T.ExtrudeGeometry(profile,{depth:28,bevelSize:1.1,bevelThickness:1,bevelSegments:2,curveSegments:32}).translate(0,0,-28);
       // Offsets the wear field, so neighbouring fans never share a stain.
       solid.setAttribute('seed',new T.BufferAttribute(new Float32Array(solid.attributes.position.count).fill(seed),1));
       return solid;

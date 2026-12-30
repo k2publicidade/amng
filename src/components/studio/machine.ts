@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { floorShadow, models, type ModelId } from './catalog';
 import { badge, blue, bounce, grain, grille, rolledSheet, label, portLabels, red, ringGlow } from './finish';
-import { airborne, emitterGlow, floorMirror, floorSize, haze, hazeCone, litBlades, occlusionMaps, passes, rotorSheen, sweptBlades, wearMap, weather } from './realism';
+import { airborne, emitterGlow, floorMirror, floorSize, haze, hazeCone, litBlades, ringLeds, occlusionMaps, passes, rotorSheen, sweptBlades, wearMap, weather } from './realism';
 import { group, batch, tools, place } from './parts';
 
 /** Everything that changes from one frame to the next. */
@@ -28,7 +28,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const worn = wearMap();
   const metal=(color:string,metalness=.8,roughness=.32)=>new T.MeshStandardMaterial({color,metalness,roughness});
   // Each material keeps its own roughness band: chrome, satin, moulded, rubber.
-  const steel=weather(metal('#c3c4c6',1,.24),worn,{tone:.05,rough:.12,bump:0});
+  const steel=weather(metal('#a7a8aa',1,.34),worn,{tone:.05,rough:.12,bump:0});
   const wire=weather(metal('#8b8c8e',1,.23),worn,{tone:.07,rough:.17,bump:0,grain:30});
   const socket=metal('#0d0d0e',0,.86);
   const jacket=weather(metal('#29292a',0,.6),worn,{tone:.1,rough:.12,bump:.05,grain:22});
@@ -37,7 +37,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const brushed=alloy.clone();
   brushed.map=rolledSheet();
   brushed.bumpMap=v; brushed.bumpScale=.049; brushed.roughnessMap=v;
-  brushed.roughness=.4;
+  brushed.roughness=.49;
   brushed.envMapIntensity=.86;
   weather(brushed,worn,{tone:.028,rough:.04,bump:0,scratch:.09});
   alloy.roughnessMap=v; alloy.bumpMap=v; alloy.bumpScale=.024;
@@ -65,12 +65,15 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const ink=(map:T.Texture)=>new T.MeshStandardMaterial({map,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:.34,color:'#c9c9c9',roughness:.82,metalness:0,envMapIntensity:.22,alphaTest:.02,transparent:true,depthWrite:false});
   const shades=occlusionMaps();
   const seam=new T.MeshBasicMaterial({map:shades.strip,color:0x000000,transparent:true,depthWrite:false});
+  const redWash=new T.MeshBasicMaterial({map:shades.wash,color:red,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.42});
   const pocket=new T.MeshBasicMaterial({map:shades.spot,color:0x000000,transparent:true,depthWrite:false});
   const labelDepth=psu ? (d-offset-42)*.95 : (d-62)*.98;
   const print=ink(label(id,dark,labelDepth/(psu?h-9:h-cap-8)));
   const logo=silk(badge());
   const led=metal('#1c1c1d',.1,.4);
   led.emissive.set(blue);
+  const leds=ringLeds();
+  led.emissiveMap=leds;
   const indicator=metal('#500714',.2,.2);
   indicator.emissive.set(red);
   const lamp=metal('#1c1c1d',.2,.4);
@@ -300,6 +303,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
         box(side,alloy,bodyDepth-6,2,2,0,s*(bh/2-9-k*4),2,.6);
       }
     }
+    if(sign>0&&!psu)plate(side,redWash,bodyDepth-3,bh*.52,0,-bh*.24,3.3);
     if(sign>0 && id!=='sc' && id!=='etc') {
       disk(side,rubber,5.3,1.9,-bodyDepth/2+6,bh/2-48,2.7,16);
       disk(side,graphite,3.9,2,-bodyDepth/2+6,bh/2-48,4,16);
@@ -358,7 +362,13 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
         }
       }
     }
-    box(board,led,3,bh-32,2,7,0,bodyDepth/2);
+    // Input capacitors and power terminals along the edge facing the intake.
+    for(let n=0;n<7;n++){
+      const y=(bh-50)*(n/6-.5);
+      disk(board,jacket,4.6,13,6,y,bodyDepth/2-9,20);
+      disk(board,steel,4.1,.6,6,y,bodyDepth/2-2.2,20);
+    }
+    box(board,led,3,bh-32,2,-3,0,bodyDepth/2);
   }
 
   if(psu){
@@ -369,6 +379,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     side.rotation.y=Math.PI/2;
     plate(side,brushed,length-5,h-9,0,0,.05);
     plate(side,print,length*.95,h-9,0,0,.24);
+    plate(side,redWash,length-4,h*.52,0,-h*.24,1.4);
     for(const sign of [-1,1])for(const end of [-1,1])bolt(side,sign*(length/2-8),end*(h/2-12),.4,2.4);
     if(id==='kda'||id==='ckb'){
       for(let j=0;j<7;j++)box(side,polymer,3,h*.45,1,length*.435-j*5,0,.6,.4);
@@ -428,8 +439,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   dust.visible=false;
   root.add(dust);
   batch(root);
-  const textures=new Set<T.Texture>([v,worn,print.map!,logo.map!,glow,cast,swept,sheen,shades.strip,shades.spot,glowSpot]);
-  const materials=new Set<T.Material>([cord,alloy,glare,shutter,air,smear,streak,seam,pocket,mirrorFinish,grip,linkGlow,runGlow]);
+  const textures=new Set<T.Texture>([v,worn,print.map!,logo.map!,glow,cast,swept,sheen,shades.strip,shades.spot,shades.wash,leds,glowSpot]);
+  const materials=new Set<T.Material>([cord,alloy,glare,shutter,air,smear,streak,seam,pocket,mirrorFinish,grip,linkGlow,runGlow,redWash]);
   const geometries=new Set<T.BufferGeometry>([dust.geometry]);
   materials.add(dust.material);
   root.traverse(child=>{
@@ -460,7 +471,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       let ring=0;
       intakeLights.forEach((light,i)=>{
         const level=power*strike(since-.08-i*.24);
-        light.emissiveIntensity=.98*level;
+        light.emissiveIntensity=1.12*level;
         ring+=level/intakeLights.length;
       });
       ringLight.value=ring;
@@ -488,7 +499,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       shadowPlane.scale.set(floorWidth*(1+.34*glide(expand)),floorDepth*(1+.3*glide(expand)),1);
       grip.opacity=Math.max(0,1-expand*6);
       reflect.opacity=ring*.3*(1-expand);
-      spill.intensity=ring*13500;
+      spill.intensity=ring*17500;
       rotors.forEach((rotor,i)=>{rotor.rotation.z=spin*(1+i*.023)+i*1.27});
       // The case answers when the rotors cross its natural frequency.
       const shake=motion?Math.exp(-(((rpm-.42)/.15)**2))*.34:0;
