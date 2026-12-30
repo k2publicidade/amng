@@ -40,7 +40,7 @@ export function studioLight(renderer: T.WebGLRenderer) {
     card(-3.2,2.2,7,3.2,2.4,3.4),card(5,.6,6.5,2.4,4,1.5),
     card(3.5,2.6,-9,9,6,.2),card(-6,1.5,-8.5,9,6,.045),
     card(0,-4.2,0,16,16,.028),card(3.2,-3.6,-4,4,3,.16),
-    card(1.5,-1.15,-8.6,17,.07,.8,red),card(5,-2.6,-6.2,4.5,.8,.06,red),
+    card(1.5,-1.15,-8.6,17,.08,1.1,red),card(5,-2.6,-6.2,4.5,.8,.06,red),
   );
   const generator = new T.PMREMGenerator(renderer);
   const environment = generator.fromScene(booth,.022,.1,50,{size:128});

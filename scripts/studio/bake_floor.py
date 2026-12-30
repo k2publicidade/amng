@@ -74,7 +74,8 @@ for name, body in re.findall(r"^  (\w+):\s*\{(.*?)\}", source, re.M):
     light = AMBIENT * visible(points, dome(260), solids)
     for direction, degrees, weight in LIGHTS:
         light += weight * visible(points, cone(direction, degrees, 110), solids)
-    alpha = (1 - light).reshape(SIZE, SIZE)
+    # The concrete in the photograph is already lit: weigh the shadow accordingly.
+    alpha = ((1 - light) ** .68 * .97).reshape(SIZE, SIZE)
     edge = np.clip((.5 - np.maximum(abs(c)[None], abs(c)[:, None])) / .16, 0, 1)
     alpha *= edge * edge * (3 - 2 * edge)
     a = Image.fromarray((np.clip(alpha, 0, 1) * 255 + rng.random(alpha.shape) - .5).clip(0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(.6))
