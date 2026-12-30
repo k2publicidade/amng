@@ -263,3 +263,31 @@
   --pool:radial-gradient(ellipse 32% 24% at 60% 80%,#000c,#0008 45%,transparent 100%); -webkit-mask:var(--pool); mask:var(--pool) }
 .studio-room::before { filter:brightness(9) contrast(.94) saturate(.1); --pool:radial-gradient(ellipse 25% 23% at 41% 80%,#000,#000a 50%,transparent 100%) }
 @container showroom (max-width:790px) { .studio-room { transform-origin:50% 48% } }
+
+
+/* The path-traced scene. The machine stands at 61.5% / 49% of a 2:1 frame. */
+.studio-film { position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; background:#050506; transition:opacity .38s ease }
+.studio-film[data-away=true] { opacity:0 }
+.studio-film>* { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:82% 50%; display:block }
+.studio-film img[data-on] { transition:opacity .7s ease; opacity:0 }
+.studio-film img[data-on=true] { opacity:1; transition-duration:.12s }
+.studio-film video { opacity:0; transition:opacity .45s ease }
+.studio-film video[data-show=true] { opacity:1; transition-duration:.06s }
+.showroom-product .studio-view,.visuals-hands .studio-view { transition:opacity .3s ease }
+.showroom-product[data-film=true] .studio-view,.visuals-hands[data-film=true] .studio-view { opacity:0 }
+@container showroom (min-width:791px) {
+  /* The film is already dark where the title goes: shade less, so the light on the floor survives. */
+  .showroom-stage:has(.studio-film[data-away=false])::after { background:linear-gradient(180deg,#050505de 0%,transparent 24%,transparent 82%,#050505b0),linear-gradient(90deg,#050505 0%,#050505a8 24%,transparent 43%) }
+  .showroom-stage .studio-film>* { object-position:6% 50%; top:4.5%; mask-image:linear-gradient(180deg,transparent,#000 9%) }
+}
+@container showroom (max-width:790px) {
+  /* The frame is as tall as the free area and slides until the machine is centred. */
+  .showroom-stage .studio-film { --tall:min(56cqh,150cqw,520px); top:calc(var(--top) + 92px); bottom:auto; height:calc(100% - var(--top) - 290px); left:50%; right:auto; aspect-ratio:2; transform:translateX(-61.5%); mask-image:linear-gradient(180deg,transparent,#000 14%,#000 84%,transparent) }
+}
+.visuals-miner--hero .studio-film { inset:auto; top:-11%; height:124%; aspect-ratio:2; left:50%; transform:translateX(-61.5%); background:none; mask-image:linear-gradient(180deg,transparent,#000 13%,#000 86%,transparent) }
+:is(.operation-stage,.machine-console) .visuals-miner--hero .studio-film { inset:0; height:auto; aspect-ratio:auto; transform:none; mask-image:none }
+:is(.operation-stage,.machine-console) .visuals-miner--hero .studio-film>* { object-position:74% 50% }
+/* One room at a time: the photograph returns with the live model. */
+:is(.operation-stage,.machine-console,.auth-art):has([data-film=true]) { background-image:none!important; background-color:#070708 }
+.visuals-hands { position:absolute; inset:0 }
+@container showroom (min-width:791px) and (max-width:1160px) { .showroom-stage .studio-film>* { object-position:36% 50% } }

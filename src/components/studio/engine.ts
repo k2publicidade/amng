@@ -15,6 +15,8 @@ export type Controls = {
   reset: number;
   onPower?: ()=>void;
   detail?: number;
+  /** The film covers the canvas: keep the model ready, draw nothing. */
+  paused?: boolean;
 };
 const ease=(x:number)=>x*x*(3-2*x);
 const openTime=1.5;
@@ -162,7 +164,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     }else invalidate();
   }
   function invalidate(){
-    if(!frame&&!disposed&&onscreen&&!document.hidden&&width&&height)frame=requestAnimationFrame(draw);
+    if(!frame&&!disposed&&onscreen&&!(controls.paused&&canvas.dataset.ready)&&!document.hidden&&width&&height)frame=requestAnimationFrame(draw);
   }
   function draw(now:number){
     frame=0;
@@ -328,6 +330,11 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     }
     if(!next.starting)running=false;
     if(next.reset!==controls.reset)reset();
+    if(controls.paused&&!next.paused){
+      // Take over exactly where the film is: same angle, same state, no entrance.
+      intro=1; last=0; lastView.identity();
+      power=next.active?1:0; lever=power; leverSpeed=0; since=power?99:-1;
+    }
     if(next.expanded&&next.detail!==controls.detail){
       reset();
       if(next.detail===0){targetYaw=.42;targetPitch=.29}
@@ -352,7 +359,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
   }
   function move(e:PointerEvent){
     if(pointer!==e.pointerId){
-      if(!controls.onPower||running||controls.expanded)return;
+      if(!controls.onPower||running||controls.paused||controls.expanded)return;
       const [u,v]=locate(machine.rocker);
       const over=camera.position.z>machine.spec.depth/2&&Math.hypot(e.offsetX-u,e.offsetY-v)<24;
       canvas.style.cursor=over?'pointer':'';
@@ -367,7 +374,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     x=e.clientX;y=e.clientY;
   }
   function clickSwitch(e:PointerEvent){
-    if(e.pointerId!==pointer||moved||controls.expanded||!controls.onPower||running)return;
+    if(e.pointerId!==pointer||moved||controls.paused||controls.expanded||!controls.onPower||running)return;
     const rect=canvas.getBoundingClientRect();
     machine.rocker.getWorldPosition(projected).project(camera);
     const dx=e.clientX-rect.left-(projected.x+1)*rect.width/2;

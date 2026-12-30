@@ -60,19 +60,19 @@ function flag(c: CanvasRenderingContext2D,x:number,y:number,s:number) {
 }
 
 export function label(id:ModelId, dark:boolean, panelAspect:number) {
-  return surface(1024,1024,c=>{
+  return surface(2048,2048,c=>{
+    c.scale(2,2);
     const ink = dark ? '#f3f3f3' : '#101115';
     const name = models[id].name.toUpperCase();
     const print = (s:string,x:number,y:number,size:number,bold=false) => {
       c.fillStyle = ink;
-      c.font = (bold?'900 ':'500 ')+size+'px '+(bold?'Arial':'monospace');
+      c.font = (bold?'900 ':'700 ')+size+'px '+(bold?'Arial':'monospace');
       c.fillText(s,x,y);
     };
     c.save();
     c.translate(107,478);
     c.scale(2.16,2.16*panelAspect);
     c.translate(0,-30);
-    flag(c,0,0,48);
     c.fillStyle=ink;
     for(const {d,x} of letterPaths) {
       c.save();
@@ -83,12 +83,12 @@ export function label(id:ModelId, dark:boolean, panelAspect:number) {
     print('C L O U D   M I N I N G   S E R V I C E',65,62,10);
     c.restore();
     print(name,106,156,42,true);
-    print('ASIC   /   '+id.toUpperCase(),108,195,19);
+    print('ASIC   /   '+id.toUpperCase(),108,196,25);
     c.fillRect(107,215,352,3);
-    for(let i=0;i<46;i++) c.fillRect(110+i*6,820,1+(i*41%7)*.7,47);
-    print('AMNG  /  '+id.toUpperCase()+'  /  '+(modelIndex(id)),110,892,17);
-    print('AIRFLOW',670,863,19);
-    c.fillRect(770,854,113,3);
+    for(let i=0,x=110;i<44;i++){const bar=[1.6,3.2,1.6,4.8,1.6,6.4,3.2][i*i*5%7], gap=[1.6,3.2,1.6,4.8,1.6][i*7%5];c.fillRect(x,820,bar,47);x+=bar+gap}
+    print('AMNG  /  '+id.toUpperCase()+'  /  '+(modelIndex(id)),110,896,25);
+    print('AIRFLOW',664,864,24,true);
+    c.fillRect(790,854,93,3);
     c.beginPath(); c.moveTo(899,855); c.lineTo(874,843); c.lineTo(874,867); c.fill();
   });
 }
@@ -101,9 +101,9 @@ export function badge(){
 export function portLabels(){
   return surface(1024,192,c=>{
     c.fillStyle='#e5e6e8';
-    c.font='bold 31px monospace';
+    c.font='bold 31px monospace'; c.textAlign='center';
     for(const [i,name] of ['I/O','ETH','RESET','LINK','RUN'].entries()){
-      c.fillText(name,[103,333,510,700,811][i],175);
+      c.fillText(name,[114,341,569,704,818][i],175);
     }
   });
 }
@@ -203,3 +203,16 @@ export function grille(){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(15,21);
   return t;
 }
+
+/** Silver rating label. Illustrative data: these enclosures are a study. */
+export const ratingLabel=(id:ModelId)=>surface(640,400,c=>{
+  c.fillStyle='#d9dadb'; c.beginPath(); c.roundRect(4,4,632,392,16); c.fill();
+  c.strokeStyle='#26272a'; c.lineWidth=3; c.beginPath(); c.roundRect(18,18,604,364,8); c.stroke();
+  c.fillStyle='#17181b'; c.font='900 46px Arial'; c.fillText('AMNG',40,76);
+  c.font='700 24px Arial'; c.textAlign='right'; c.fillText(models[id].name.toUpperCase(),600,72); c.textAlign='left';
+  c.fillRect(18,94,604,3);
+  const rows=[['INPUT','200-240 V~  50/60 Hz'],['COOLING','FORCED AIR  '+models[id].fans+' x 120'],['SERIAL','AM'+id.toUpperCase()+'-2612-0'+(417+Number(modelIndex(id))*83)]];
+  rows.forEach(([k,v],i)=>{c.font='700 21px Arial';c.fillText(k,40,138+i*40);c.font='500 23px monospace';c.fillText(v,176,138+i*40)});
+  for(let i=0,x=40;x<430;i++){const bar=[3,6,3,9,3,12,6][i*i*5%7];c.fillRect(x,262,bar,84);x+=bar+[3,6,3,9,3][i*7%5]}
+  for(let y=0;y<13;y++)for(let x=0;x<13;x++)if((x<4&&y<4)||(x>8&&y<4)||(x<4&&y>8)?(x%12===0||y%12===0||x===3||y===3||x===9||y===9||(x%9===1.5)):((x*7+y*13+x*y*3)%5<2))c.fillRect(478+x*9,250+y*9,9,9);
+});

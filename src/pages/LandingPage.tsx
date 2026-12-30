@@ -70,7 +70,7 @@ export default function LandingPage({data,authenticated,notify}:Props) {
         <div className="studio-kicker"><span className="studio-rule"/> American Mining</div>
         <div className="amng-intro"><h2>Como funciona<span>.</span></h2></div>
         <div className="amng-guide">
-          <figure><img src="/assets/studio/btc-detail.webp" alt="Avalon A1566 ligada, em detalhe" loading="lazy"/></figure>
+          <figure><img src="/assets/studio/film/btc-scene-on.webp" alt="Avalon A1566 ligada, em detalhe" loading="lazy"/></figure>
           <div>
             {[
               ['O que acontece ao ligar a máquina?', 'Na vitrine, o botão inicia uma simulação. Arraste para girar o modelo ou use a vista explodida para conhecer as peças. Isso não liga hardware físico, contrata planos ou gera rendimentos.'],

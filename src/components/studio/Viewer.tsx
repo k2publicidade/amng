@@ -15,24 +15,29 @@ type Props = {
   onPower?: ()=>void;
   detail?: number;
   onInspect?: (index:number)=>void;
+  /** Load the model without drawing it. */
+  paused?: boolean;
+  /** Hold the download until someone reaches for the machine. */
+  asleep?: boolean;
+  onReady?: ()=>void;
 };
 
-export default function Viewer({plan,active,starting,expanded=false,zoom=1,reset=0,onFallback,onPower,detail,onInspect}:Props){
+export default function Viewer({plan,active,starting,expanded=false,zoom=1,reset=0,onFallback,onPower,detail,onInspect,paused=false,asleep=false,onReady}:Props){
   const canvas=useRef<HTMLCanvasElement>(null);
   const scene=useRef<ReturnType<typeof createStudio>|null>(null);
   const reduced=!!useReducedMotion();
   const [failed,setFailed]=useState(false);
-  const state:Controls={plan,active,starting,expanded,zoom,reset,reduced,onPower,detail};
+  const state:Controls={plan,active,starting,expanded,zoom,reset,reduced,onPower,detail,paused};
   const current=useRef(state);
 
   useEffect(()=>{
     current.current=state;
     scene.current?.update(state);
-  },[plan,active,starting,expanded,zoom,reset,reduced,onPower,detail]);
+  },[plan,active,starting,expanded,zoom,reset,reduced,onPower,detail,paused]);
   useEffect(()=>{onFallback?.(failed)},[failed,onFallback]);
   useEffect(()=>{
     const el=canvas.current;
-    if(!el||failed)return;
+    if(!el||failed||asleep)return;
     let cancelled=false;
     function fallback(){if(!cancelled)setFailed(true)}
     const observer=new IntersectionObserver(([entry])=>{
@@ -42,6 +47,9 @@ export default function Viewer({plan,active,starting,expanded=false,zoom=1,reset
         if(cancelled)return;
         if(!el.getContext('webgl2',{antialias:true,alpha:true,powerPreference:'high-performance'})){fallback();return}
         scene.current=createStudio(el,current.current,fallback);
+        // Shaders compile on the first frame: announce the model once it is on the canvas.
+        const settle=()=>{if(cancelled)return;if(el.dataset.ready)onReady?.();else requestAnimationFrame(settle)};
+        settle();
       }).catch(fallback);
     },{rootMargin:'180px'});
     observer.observe(el);
@@ -51,7 +59,7 @@ export default function Viewer({plan,active,starting,expanded=false,zoom=1,reset
       scene.current?.dispose();
       scene.current=null;
     };
-  },[failed]);
+  },[failed,asleep]);
 
   return <div className="studio-view" data-fallback={failed}>
     {!failed&&<canvas ref={canvas} tabIndex={0} role="img"

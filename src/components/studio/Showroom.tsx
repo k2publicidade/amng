@@ -5,6 +5,8 @@ import type { Plan } from '../../../shared/types';
 import { money } from '../../lib/format';
 import { bootDuration, isModel, modelIds, poster } from './catalog';
 import Viewer from './Viewer';
+import Film from './Film';
+import { useHands } from './useHands';
 import { createFanSound } from './fanSound';
 
 type Props = {
@@ -51,6 +53,10 @@ export default function Showroom({plans,selected,onSelect,onDetails,compact=fals
   const reduced=!!useReducedMotion();
   const active=phase!=='off';
   const starting=phase==='starting';
+  const {hands,ready,asleep,onReady,wake,release,grips}=useHands(starting);
+  // Turning, zooming and opening need geometry; everything else is the film.
+  const live=hands||expanded||zoom>1;
+  const film=!(live&&ready);
 
   useEffect(()=>{
     if(!starting)return;
@@ -123,7 +129,7 @@ export default function Showroom({plans,selected,onSelect,onDetails,compact=fals
   },[large]);
 
   function home(){
-    setDetail(undefined);setExpanded(false);setZoom(1);setReset(r=>r+1);
+    setDetail(undefined);setExpanded(false);setZoom(1);setReset(r=>r+1);release();
   }
   function power(){
     if(starting)return;
@@ -158,8 +164,9 @@ export default function Showroom({plans,selected,onSelect,onDetails,compact=fals
     data-preview-state={phase} data-expanded={expanded}>
     <div className="showroom-stage">
       <i className="studio-room" aria-hidden="true"/>
-      <div className="showroom-product" data-zoom={zoom>1}>
-        <Viewer plan={plan.id} active={active} starting={starting} expanded={expanded} reset={reset}
+      <Film plan={plan.id} active={active} starting={starting} away={!film}/>
+      <div className="showroom-product" data-zoom={zoom>1} data-film={film} {...grips}>
+        <Viewer plan={plan.id} active={active} starting={starting&&!film} paused={film} asleep={asleep} onReady={onReady} expanded={expanded} reset={reset}
           zoom={zoom} onFallback={setFallback} onPower={power} onInspect={inspect} detail={detail} />
       </div>
       <i className="studio-grade" aria-hidden="true"/>
@@ -191,8 +198,8 @@ export default function Showroom({plans,selected,onSelect,onDetails,compact=fals
       <div className="studio-tools">
         {!fallback&&<>
           <button title={expanded?'Montar máquina':'Vista explodida'} aria-label={expanded?'Montar máquina':'Vista explodida'} aria-pressed={expanded} disabled={starting}
-            onClick={()=>{setDetail(undefined);setZoom(1);setExpanded(!expanded);setReset(r=>r+1)}}>{expanded?<Box/>:<Layers3/>}</button>
-          <button title={zoom>1?'Reduzir':'Ampliar'} aria-label={zoom>1?'Reduzir':'Ampliar'} disabled={starting} onClick={()=>setZoom(zoom>1?1:1.46)}>{zoom>1?<ZoomOut/>:<ZoomIn/>}</button>
+            onClick={()=>{wake();setDetail(undefined);setZoom(1);setExpanded(!expanded);setReset(r=>r+1)}}>{expanded?<Box/>:<Layers3/>}</button>
+          <button title={zoom>1?'Reduzir':'Ampliar'} aria-label={zoom>1?'Reduzir':'Ampliar'} disabled={starting} onClick={()=>{wake();setZoom(zoom>1?1:1.46)}}>{zoom>1?<ZoomOut/>:<ZoomIn/>}</button>
           <button title="Restaurar vista" aria-label="Restaurar vista" disabled={starting} onClick={home}><RotateCcw/></button>
         </>}
         <button title={sound?'Silenciar':'Ativar som'} aria-label={sound?'Silenciar':'Ativar som'} aria-pressed={sound} onClick={toggleSound}>{sound?<Volume2/>:<VolumeX/>}</button>
