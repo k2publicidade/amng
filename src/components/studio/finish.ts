@@ -80,16 +80,13 @@ export function label(id:ModelId, dark:boolean, panelAspect:number) {
       c.fill(new Path2D(d),'evenodd');
       c.restore();
     }
-    print('C L O U D   M I N I N G   S E R V I C E',65,62,10);
+    print('CLOUD  MINING  SERVICE',65,64,15.4,true);
     c.restore();
     print(name,106,156,42,true);
     print('ASIC   /   '+id.toUpperCase(),108,196,25);
     c.fillRect(107,215,352,3);
     for(let i=0,x=110;i<44;i++){const bar=[1.6,3.2,1.6,4.8,1.6,6.4,3.2][i*i*5%7], gap=[1.6,3.2,1.6,4.8,1.6][i*7%5];c.fillRect(x,820,bar,47);x+=bar+gap}
     print('AMNG  /  '+id.toUpperCase()+'  /  '+(modelIndex(id)),110,896,25);
-    print('AIRFLOW',664,864,24,true);
-    c.fillRect(790,854,93,3);
-    c.beginPath(); c.moveTo(899,855); c.lineTo(874,843); c.lineTo(874,867); c.fill();
   });
 }
 function modelIndex(id: ModelId) { return String(Object.keys(models).indexOf(id)+1).padStart(2,'0'); }
@@ -103,7 +100,7 @@ export function portLabels(){
     c.fillStyle='#e5e6e8';
     c.font='bold 31px monospace'; c.textAlign='center';
     for(const [i,name] of ['I/O','ETH','RESET','LINK','RUN'].entries()){
-      c.fillText(name,[114,341,569,704,818][i],175);
+      c.fillText(name,[114,341,526,640,747][i],175);
     }
   });
 }

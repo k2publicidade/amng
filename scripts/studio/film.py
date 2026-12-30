@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
-GAIN = {'etc': 2.4, 'kda': 1.15}
+GAIN = {'btc': 2.0, 'doge': 1.8, 'alph': 1.8, 'kda': 2.0, 'ckb': 1.8, 'etc': 4.0, 'sc': 1.7}
 GLOW = {'btc': '#ff7818', 'doge': '#ff2230', 'alph': '#19d3ff', 'kda': '#c43bff', 'ckb': '#2dff6a', 'etc': '#e6eeff', 'sc': '#2f5bff'}
 
 
@@ -17,15 +17,13 @@ def tint(code):
     return (v / (v @ [.35, .5, .15]) * .55).astype('float32')           # same perceived output for every colour
 
 
-def neutral(c):
-    """Khronos PBR Neutral, then sRGB."""
-    start, fade = .8 - .04, .15
-    x = c.min(-1, keepdims=True); c = c - np.where(x < .08, x - 6.25 * x * x, .04)
-    peak = c.max(-1, keepdims=True); d = 1 - start
-    new = 1 - d * d / (np.maximum(peak, start) + d - start)
-    squeezed = c * new / np.maximum(peak, 1e-6); g = 1 - 1 / (fade * (peak - new) + 1)
-    c = np.where(peak < start, c, squeezed * (1 - g) + new * g).clip(0, 1)
-    return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
+def develop(c, exposure=1.05):
+    """A camera's curve: soft toe, long shoulder, and lamps that burn out to near white the way a sensor clips them."""
+    c = np.maximum(c * exposure, 0) @ np.array([[.86, .05, .03], [.10, .90, .12], [.04, .05, .85]], 'float32')
+    x = c * .62; y = ((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14)).clip(0, 1)
+    grey = (y @ np.array([.3, .59, .11], 'float32'))[..., None]; y = (grey + (y - grey) * 1.03).clip(0, 1)
+    y = np.maximum(y - .007, 0) * .99 + .0015
+    return np.where(y <= .0031308, y * 12.92, 1.055 * y ** (1 / 2.4) - .055)
 
 
 class Plate:
@@ -84,7 +82,7 @@ def grade(linear, seed=0, grain=.011, type_side=True):
     # No lens is sharper than this: about half a pixel of softness, before the grain.
     a = .08; lens = linear + glow
     for ax in (0, 1): lens = lens * (1 - 2 * a) + a * (np.roll(lens, 1, ax) + np.roll(lens, -1, ax))
-    c = neutral((lens * fall[..., None]).clip(0, None))
+    c = develop((lens * fall[..., None]).clip(0, None))
     # Lateral colour of the lens: red and blue images differ by a hair in size.
     def stretch(ch, k):
         im = Image.fromarray(ch.astype('float32'), 'F'); cx, cy = w / 2, h / 2
@@ -241,7 +239,7 @@ def cutout(path, target, model):
     p = Plate(path); a = p.layers.pop('alpha')[..., :1].clip(0, 1); color = tint(GLOW[model])
     for name, on in (('', 0), ('-on', 1)):
         lin = mix(p, {k: on * (GAIN.get(model, 1) if k != 'link' else 1) for k in p.layers if k != 'base'}, color)
-        rgb = neutral((lin * .86 / np.maximum(a, 1e-3)).clip(0, None))
+        rgb = develop((lin * .95 / np.maximum(a, 1e-3)).clip(0, None))
         im = Image.fromarray((np.concatenate([rgb, a], -1) * 255 + .5).astype('uint8'), 'RGBA')
         im.resize((860, 860), Image.LANCZOS).save(f'{target}/{model}{name}.webp', quality=90, method=6)
 
