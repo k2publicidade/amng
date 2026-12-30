@@ -276,7 +276,9 @@
 .showroom-product .studio-view,.visuals-hands .studio-view { transition:opacity .3s ease }
 .showroom-product[data-film=true] .studio-view,.visuals-hands[data-film=true] .studio-view { opacity:0 }
 @container showroom (min-width:791px) {
-  .showroom-stage .studio-film>* { top:4.5%; mask-image:linear-gradient(180deg,transparent,#000 9%) }
+  /* The film is already dark where the title goes: shade less, so the light on the floor survives. */
+  .showroom-stage:has(.studio-film[data-away=false])::after { background:linear-gradient(180deg,#050505de 0%,transparent 24%,transparent 82%,#050505b0),linear-gradient(90deg,#050505 0%,#050505a8 24%,transparent 43%) }
+  .showroom-stage .studio-film>* { object-position:6% 50%; top:4.5%; mask-image:linear-gradient(180deg,transparent,#000 9%) }
 }
 @container showroom (max-width:790px) {
   /* The frame is as tall as the free area and slides until the machine is centred. */
@@ -288,3 +290,4 @@
 /* One room at a time: the photograph returns with the live model. */
 :is(.operation-stage,.machine-console,.auth-art):has([data-film=true]) { background-image:none!important; background-color:#070708 }
 .visuals-hands { position:absolute; inset:0 }
+@container showroom (min-width:791px) and (max-width:1160px) { .showroom-stage .studio-film>* { object-position:36% 50% } }

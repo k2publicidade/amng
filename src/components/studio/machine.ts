@@ -365,7 +365,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       plate(side,print,bodyDepth*.98,bh-8,0,0,1.93);
       emblem(side,bodyDepth*.98,bh-8,1.93);
     }
-    if(!psu&&sign>0) plate(side,rating,46,28.75,bodyDepth*.02,-bh*.335,2.02);
+    if(!psu&&sign>0) {const k=Math.min(1,bodyDepth/250); plate(side,rating,46*k,28.75*k,bodyDepth*.02,-bh*.335,2.02);}
     if(psu&&sign>0){
       for(const pos of [-1,1]){
         box(side,edge,bodyDepth-6,1,1,0,pos*bh*.23,2);
