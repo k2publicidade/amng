@@ -53,9 +53,9 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   brushed.envMapIntensity=.86;
   weather(brushed,worn,{tone:.05,rough:.13,bump:0,scratch:.2});
   // The lid faces the lamps: a darker, more used sheet keeps it below paper white.
-  const lid=alloy.clone(); lid.color.multiplyScalar(id==='sc'?.72:.76); lid.map=brushed.map; lid.roughness=.42;
+  const lid=alloy.clone(); lid.color.multiplyScalar(id==='sc'?.78:.84); lid.map=brushed.map; lid.roughness=.42;
   lid.roughnessMap=v; lid.bumpMap=v; lid.bumpScale=.03;
-  weather(lid,worn,{tone:.07,rough:.12,bump:0,scratch:.22});
+  weather(lid,worn,{tone:.018,rough:.035,bump:0,scratch:.11});
   alloy.roughnessMap=v; alloy.bumpMap=v; alloy.bumpScale=.024;
   weather(alloy,worn,{tone:.016,rough:.03,bump:0,scratch:.09});
   // Narrow ribs: a wide, even highlight survives at a few pixels, grain does not.
@@ -82,7 +82,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const ink=(map:T.Texture)=>new T.MeshStandardMaterial({map,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:.34,color:'#c9c9c9',roughness:.82,metalness:0,envMapIntensity:.22,alphaTest:.02,transparent:true,depthWrite:false});
   const shades=occlusionMaps();
   const seam=new T.MeshBasicMaterial({map:shades.strip,color:0x000000,transparent:true,depthWrite:false});
-  const falloff=new T.MeshBasicMaterial({map:shades.fall,color:0x000000,transparent:true,depthWrite:false,opacity:dark?.3:.46});
+  const falloff=new T.MeshBasicMaterial({map:shades.fall,color:0x000000,transparent:true,depthWrite:false,opacity:dark?.24:.3});
   const redWash=new T.MeshBasicMaterial({map:shades.wash,color:red,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.42});
   const pocket=new T.MeshBasicMaterial({map:shades.spot,color:0x000000,transparent:true,depthWrite:false});
   const labelDepth=psu ? (d-offset-42)*.95 : (d-62)*.98;
