@@ -26,9 +26,9 @@ export const ignitions:Record<ModelId,Ignition>={
   // Classic: a finger on the switch, along the panel, down to the intakes.
   btc:{
     shots:[
-      {at:.13,aim:'deck',shift:-.16,rise:.09,yaw:.1,pitch:.2,zoom:3.1,bleed:1},
-      {at:.31,aim:'deck',shift:.3,rise:.07,yaw:.3,pitch:.24,zoom:2.7,bleed:1},
-      {at:.53,aim:'intake',yaw:.28,pitch:.11,zoom:1.55,bleed:.3},
+      {at:.13,aim:'deck',shift:.02,rise:.05,yaw:.12,pitch:.2,zoom:2.5,bleed:.9},
+      {at:.31,aim:'deck',shift:.24,rise:.04,yaw:.32,pitch:.24,zoom:2.4,bleed:.9},
+      {at:.53,aim:'intake',yaw:.28,pitch:.11,zoom:1.4,bleed:.05},
       {at:.76,aim:'body',yaw:1.02,pitch:.13,zoom:1.1},
     ],
     fans:[.46,.36], power:.12, fill:'strike', fillTime:.55, spin:.55, kick:.16, shake:1,

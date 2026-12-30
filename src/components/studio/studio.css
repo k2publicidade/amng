@@ -261,5 +261,5 @@
    photograph, exposed higher under a soft mask. The cast shadow is read on it. */
 .studio-room::before,.studio-room::after { content:""; position:absolute; inset:0; background:inherit; filter:brightness(3) contrast(.94) saturate(.35);
   --pool:radial-gradient(ellipse 32% 24% at 60% 80%,#000c,#0008 45%,transparent 100%); -webkit-mask:var(--pool); mask:var(--pool) }
-.studio-room::before { filter:brightness(6.5) contrast(.94) saturate(.1); --pool:radial-gradient(ellipse 25% 23% at 39% 80%,#000,#000a 50%,transparent 100%) }
+.studio-room::before { filter:brightness(9) contrast(.94) saturate(.1); --pool:radial-gradient(ellipse 25% 23% at 41% 80%,#000,#000a 50%,transparent 100%) }
 @container showroom (max-width:790px) { .studio-room { transform-origin:50% 48% } }
