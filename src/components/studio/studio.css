@@ -69,6 +69,8 @@
 .studio-tools button { color:white; background:#08080888; border:1px solid #ffffff40; border-radius:50% }
 .studio-tools svg { width:17px; height:17px; stroke-width:1.6 }
 .studio-tools button:not(:disabled):hover,.studio-index button:hover { background:white; color:black }
+/* Out of the way while the camera travels over the panel. */
+[data-preview-state=starting] .studio-tools button:disabled { opacity:0 }
 .studio-tools button[aria-pressed=true] { background:var(--blue); border-color:var(--blue) }
 .studio-gesture { left:65.5%; transform:translateX(-50%); bottom:30px; gap:10px; color:#eee; text-shadow:0 1px 6px #000; font-size:10px; pointer-events:none }
 .studio-index { bottom:18px; left:var(--gutter); gap:17px; font-size:12px; letter-spacing:.025em; font-variant-numeric:tabular-nums }
@@ -255,4 +257,10 @@
 /* Taller than the stage, with the foot of the wall in the same place, so the
    camera can rise and fall without running out of photograph. */
 @container showroom (min-width:791px) { .showroom-stage .studio-room { inset:-9.1% 0 auto; height:116%; background-size:100% 100% } }
+/* A soft pool of light on the concrete around the feet. Without it the floor is
+   too dark for the cast shadow and the contact to be read. */
+@container showroom (min-width:791px) { .showroom-stage .studio-room::after {
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(ellipse 31% 17% at 60% 82%,#ffffff2e,#ffffff14 48%,transparent 74%);
+} }
 @container showroom (max-width:790px) { .studio-room { transform-origin:50% 48% } }

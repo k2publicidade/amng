@@ -54,6 +54,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   weather(brushed,worn,{tone:.028,rough:.04,bump:0,scratch:.09});
   alloy.roughnessMap=v; alloy.bumpMap=v; alloy.bumpScale=.024;
   weather(alloy,worn,{tone:.016,rough:.03,bump:0,scratch:.09});
+  // Narrow ribs: a wide, even highlight survives at a few pixels, grain does not.
+  const rail=metal(dark?'#5c5c5d':'#a2a3a5',.85,.5);
   const edge=weather(metal('#747576',1,.27),worn,{tone:.08,rough:.13,bump:0});
   // Powder coat: orange peel over folded steel.
   const graphite=weather(metal('#333334',.25,.47),worn,{tone:.12,rough:.1,bump:.07,grain:44,scratch:.12});
@@ -70,6 +72,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const ink=(map:T.Texture)=>new T.MeshStandardMaterial({map,emissiveMap:map,emissive:'#ffffff',emissiveIntensity:.34,color:'#c9c9c9',roughness:.82,metalness:0,envMapIntensity:.22,alphaTest:.02,transparent:true,depthWrite:false});
   const shades=occlusionMaps();
   const seam=new T.MeshBasicMaterial({map:shades.strip,color:0x000000,transparent:true,depthWrite:false});
+  const falloff=new T.MeshBasicMaterial({map:shades.fall,color:0x000000,transparent:true,depthWrite:false,opacity:dark?.3:.46});
   const redWash=new T.MeshBasicMaterial({map:shades.wash,color:red,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.42});
   const pocket=new T.MeshBasicMaterial({map:shades.spot,color:0x000000,transparent:true,depthWrite:false});
   const labelDepth=psu ? (d-offset-42)*.95 : (d-62)*.98;
@@ -231,7 +234,9 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   // Rocker switch, ethernet jack, reset and two light pipes.
   box(panel,rubber,19,17,4,-56,2,2,1.6);
   const rocker=group(panel,-56,2,4);
-  box(rocker,stripe,15,14,4,0,0,0,1);
+  // Pressed, it tips into the key light: a deep satin red stays red there.
+  const keycap=metal('#c4081d',0,.62); keycap.envMapIntensity=.45;
+  box(rocker,keycap,15,14,4,0,0,0,1);
   box(rocker,steel,1,4,.35,0,3,2.1);
   const zero=group(rocker,0,-3,2.2);
   ring(zero,steel,1.8,.4,0,16);
@@ -259,15 +264,16 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   const beam=(color:string)=>new T.MeshBasicMaterial({map:glowSpot,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0});
   const glowSpot=emitterGlow(), linkGlow=beam(red), runGlow=beam(blue);
   plate(panel,linkGlow,21,21,27,2,3.4); plate(panel,runGlow,21,21,43,2,3.4);
-  // Bundled signal cable around the right rail.
+  // Bundled signal cable around the right rail, seated in a socket on the sheet.
+  const tail=front-37;
   box(panel,rubber,10,13,6,59,2,3,1);
   if(id!=='sc'&&id!=='etc'){
-    const plug=group(controller,w*.5+3,-48-cap/2,front-36.5);
+    const plug=group(controller,w*.5+3,-48-cap/2,tail);
     box(plug,jacket,10,9.6,11,0,0,0,1.5);
     box(plug,edge,2,10,11,-4,0,0,.6);
     for(let i=-1;i<=1;i++)box(plug,graphite,1.2,9.7,10,1+i*2.1,0,0,.4);
     for(let j=0;j<4;j++){
-    const a=w*.4+j*2.3-3.4, end=front-36.5+(1.5-j)*2.5;
+    const a=w*.4+j*2.3-3.4, end=tail+(1.5-j)*2.5;
     pipe(controller,[jacket,stripe,cord,jacket][j],1.5,[
       [a,1,deck+4],[a+5,.5,deck+13+j*1.4],[w*.5+5+j*2.6,-9-j,deck+13],
       [w*.5+8+j*1.4,-29,(deck+13+end)/2],[w*.5+3.6,-37-cap/2,end],[w*.5+3,-47-cap/2,end]
@@ -307,6 +313,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       const foot=group(side,0,-bh/2+15,0);foot.rotation.z=Math.PI;
       shade(foot,seam,bodyDepth-4,20,0,0,1.86);
     }
+    if(!psu||sign<0) plate(side,falloff,bodyDepth-3,bh-10,0,1,1.84);
     if(!psu||sign<0) plate(side,print,bodyDepth*.98,bh-8,0,0,1.93);
     else{
       for(const pos of [-1,1]){
@@ -318,13 +325,18 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
       box(side,edge,bodyDepth,4,4,0,s*(bh/2-5),1.4,.8);
       for(const y of [-1,1])bolt(side,s*(bodyDepth/2-8),y*(bh/2-15),1.8,2.6);
       for(let k=0;k<spec.rails;k++){
-        box(side,alloy,bodyDepth-6,2,2,0,s*(bh/2-9-k*4),2,.6);
+        box(side,rail,bodyDepth-6,3.3,1.5,0,s*(bh/2-10-k*5.4),2,.7);
       }
     }
     if(sign>0&&!psu)plate(side,redWash,bodyDepth-3,bh*.52,0,-bh*.24,3.3);
     if(sign>0 && id!=='sc' && id!=='etc') {
-      disk(side,rubber,5.3,1.9,-bodyDepth/2+6,bh/2-48,2.7,16);
-      disk(side,graphite,3.9,2,-bodyDepth/2+6,bh/2-48,4,16);
+      const inlet=group(side,bodyDepth/-2+6,bh/2-48,1.75);
+      plate(inlet,pocket,34,62,2,-8,.12);
+      box(inlet,edge,12.4,34,1.5,0,-9.5,.5,.6);
+      for(const [y,t] of [[-13.4,11],[-3.8,1.6]])box(inlet,polymer,11.8,t,11.6,0,y,6.4,.7);
+      for(const s of [-1,1])box(inlet,polymer,1.2,9,11.6,s*5.4,-8,6.4,.4);
+      box(inlet,polymer,11.8,9,1.2,0,-8,11.8,.4);
+      bolt(inlet,0,-22.6,1.2,2);
     }
     const ventCount=id==='etc'?28:id==='sc'?6:12;
     for(let j=0;j<ventCount;j++){
@@ -396,6 +408,7 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
     const side=group(supply,psu/2+.2);
     side.rotation.y=Math.PI/2;
     plate(side,brushed,length-5,h-9,0,0,.05);
+    plate(side,falloff,length-4,h-7,0,0,.2);
     plate(side,print,length*.95,h-9,0,0,.24);
     plate(side,redWash,length-4,h*.52,0,-h*.24,1.4);
     for(const sign of [-1,1])for(const end of [-1,1])bolt(side,sign*(length/2-8),end*(h/2-12),.4,2.4);
@@ -458,8 +471,8 @@ export function buildMachine(id:ModelId,onLoad:()=>void=()=>{}) {
   dust.visible=false;
   root.add(dust);
   batch(root);
-  const textures=new Set<T.Texture>([v,worn,print.map!,logo.map!,glow,cast,swept,sheen,shades.strip,shades.spot,shades.wash,leds,glowSpot]);
-  const materials=new Set<T.Material>([cord,alloy,air,seam,pocket,mirrorFinish,grip,linkGlow,runGlow,redWash]);
+  const textures=new Set<T.Texture>([v,worn,print.map!,logo.map!,glow,cast,swept,sheen,shades.strip,shades.spot,shades.wash,shades.fall,leds,glowSpot]);
+  const materials=new Set<T.Material>([cord,alloy,air,seam,pocket,mirrorFinish,grip,linkGlow,runGlow,redWash,falloff,rail]);
   const geometries=new Set<T.BufferGeometry>([dust.geometry]);
   materials.add(dust.material);
   root.traverse(child=>{
