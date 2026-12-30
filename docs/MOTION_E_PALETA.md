@@ -25,6 +25,20 @@ Geometria em tempo real com three.js (`src/components/studio`), sem fotos dos fa
 
 Para conferir um passo: `npm run dev:web` e abra `/render.html?room&off=reflection`. As chaves estão em `passes`, em `realism.ts`. Ao mudar medidas em `catalog.ts` ou materiais, rode `scripts/studio/bake_floor.py` e `scripts/studio/render_posters.py`.
 
+### Partida de cada máquina
+
+As sequências ficam em `src/components/studio/ignition.ts`: planos de câmera, ordem das ventoinhas, jeito de a luz correr pelo anel e peso dos rotores. Os tempos são frações, então valem para a vitrine (4,6 s) e para a ativação confirmada (3,6 s). `tests/ignition.test.ts` confere que a câmera não dá salto e que tudo acende a tempo.
+
+| Máquina | Partida |
+|---|---|
+| Avalon A1566 | clássica: close na chave, painel de LEDs, ventoinhas, perfil |
+| VolcMiner D1 | erupção: da tomada, câmera e luz sobem juntas, com tranco |
+| IceRiver AL3 | geada: da chapa às ventoinhas, luz lenta pelo anel |
+| Antminer KA3 | turbina: as três ventoinhas da fonte em cascata, depois as grandes |
+| Antminer K7 | sincronia: vista de cima, a câmera desce e tudo acende junto |
+| Jasminer X16 | varredura: a luz desce atrás da tela, sem vibração |
+| Goldshell SC Box | giro completo da máquina, acendendo na volta |
+
 Movimento: chave com mola, LEDs que falham antes de firmar, ventoinhas com inércia e parada longa, leve vibração do gabinete, vista explodida em ordem de desmontagem e impulso ao soltar o arrasto.
 
 ## Sequência

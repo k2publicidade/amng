@@ -193,9 +193,9 @@ export const floorSize=(id:ModelId)=>{
 
 /** Dust pulled through the light in front of the intakes, plus a few idle motes. */
 export function airborne(id:ModelId,intakes:number[],size:number){
-  const s=models[id], count=70, position=new Float32Array(count*3), traits=new Float32Array(count*4);
+  const s=models[id], count=54, position=new Float32Array(count*3), traits=new Float32Array(count*4);
   for(let i=0;i<count;i++){
-    const drawn=i<46, a=hash(i,1,9)*Math.PI*2, r=Math.sqrt(hash(i,2,9));
+    const drawn=i<44, a=hash(i,1,9)*Math.PI*2, r=Math.sqrt(hash(i,2,9));
     if(drawn)position.set([Math.cos(a)*r,Math.sin(a)*r,intakes[i%intakes.length]],i*3);
     else position.set([120+hash(i,3,9)*380,(hash(i,4,9)-.3)*s.height*1.2,(hash(i,5,9)-.8)*460],i*3);
     traits.set([hash(i,6,9),hash(i,7,9),hash(i,8,9)**4,drawn?1:0],i*4);
@@ -228,7 +228,7 @@ export function airborne(id:ModelId,intakes:number[],size:number){
     fragmentShader:`uniform vec3 tint;uniform float glow;varying float vLight;varying float vBlue;
       void main(){
         float d=length(gl_PointCoord-.5);float disc=exp(-d*d*13.)-.03;
-        vec3 c=mix(vec3(.8),mix(vec3(.5),tint*1.7,glow),vBlue)*disc*vLight*.62;
+        vec3 c=mix(vec3(.8),mix(vec3(.5),tint*1.7,glow),vBlue)*disc*vLight*.42;
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
         gl_FragColor.a=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b));
@@ -290,4 +290,27 @@ export function ringLeds(){
   const map=new T.DataTexture(data,n,1,T.RGBAFormat);
   map.wrapS=T.RepeatWrapping;map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
   return map;
+}
+
+/** Drives how the light travels around a ring: x mode, y fill, z phase. */
+export function ringSweep<M extends T.MeshStandardMaterial>(material:M,state:{value:T.Vector3}){
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.ringState=state;
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nuniform vec3 ringState;')
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        float around=vEmissiveMapUv.x, front=ringState.y*1.12-.06, way=0., ringLit=1.;
+        if(ringState.x>3.5){
+          float tail=pow(fract(around-ringState.z),5.);
+          ringLit=mix(tail,1.,smoothstep(.5,1.,ringState.y));
+        }else if(ringState.x>.5){
+          float climb=abs(fract(around-.25)-.5)*2.;
+          way=ringState.x<1.5?fract(.25-around):ringState.x<2.5?climb:1.-climb;
+          float head=(way-front)*13.;
+          ringLit=1.-smoothstep(front-.035,front+.035,way)+.3*exp(-head*head)*step(ringState.y,.999);
+        }
+        totalEmissiveRadiance*=ringLit;`);
+  };
+  material.customProgramCacheKey=()=>'amng-ring';
+  return material;
 }

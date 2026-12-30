@@ -245,7 +245,8 @@
 /* One exposure for photograph and geometry: the same fine grain over both. */
 .studio-grade { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:.032; background:url('/assets/studio/grain.webp') 0 0/256px }
 @container showroom (min-width:791px) {
-  .showroom-product .studio-view canvas { mask-image:linear-gradient(90deg,transparent,#000 8%) }
+  /* Close shots may pass behind the title and the menu: fade there, never collide. */
+  .showroom-product .studio-view canvas { mask-image:linear-gradient(90deg,transparent,#0003 6%,#000 17%),linear-gradient(180deg,transparent 7%,#0004 12%,#000 18%); mask-composite:intersect }
 }
 
 /* The engine moves the photographed room with the camera. The origin is the

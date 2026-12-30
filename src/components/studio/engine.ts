@@ -2,6 +2,7 @@ import * as T from 'three';
 import { buildMachine, exploded } from './machine';
 import { studioLight } from './finish';
 import { passes } from './realism';
+import { framingAt, ignitions } from './ignition';
 import { bootDuration, confirmedBootDuration, type ModelId } from './catalog';
 
 export type Controls = {
@@ -16,7 +17,7 @@ export type Controls = {
   detail?: number;
 };
 const ease=(x:number)=>x*x*(3-2*x);
-const spinUp=.62, spinDown=1.35, openTime=1.5, fullSpeed=17;
+const openTime=1.5;
 const ramp=(t:number,a:number,b:number)=>ease(T.MathUtils.clamp((t-a)/(b-a),0,1));
 
 export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=>void){
@@ -51,10 +52,10 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
   scene.add(machine.root);
   let controls=initial;
   let yaw:number=machine.spec.angle, pitch=.235, targetYaw:number=yaw, targetPitch=pitch;
-  let width=0,height=0, frame=0, last=0, spin=0, elapsed=0;
+  let width=0,height=0, frame=0, last=0, elapsed=0;
   let power=initial.active&&!initial.starting?1:0, open=0, zoom=1;
   // Light, rotors and switch have different masses, so they never move in step.
-  let rpm=power, lever=power, leverSpeed=0, since=power?99:-1, opening=Number(initial.expanded);
+  let lever=power, leverSpeed=0, since=power?99:-1, opening=Number(initial.expanded);
   let running=initial.starting, boot=0, intro=1;
   let onscreen=true, disposed=false, pointer:number|null=null, x=0, y=0;
   const target=new T.Vector3();
@@ -109,6 +110,20 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
   let detailZoom=1, focusOffset=0, horizontalOffset=0;
   // 1 while the ignition move owns the camera; eases out if the user takes over.
   let cinema=initial.starting?1:0;
+  // Neutral view, the machine's own shots, neutral view again.
+  let path=score(initial.plan);
+  function score(plan:ModelId){
+    const s=machine.spec, front=s.depth/2, core=-s.psu/2;
+    const spot={
+      body:[0,-.035*s.height,0], deck:[core-s.width*.18,s.height*.33,front-s.offset], intake:[core,0,front],
+      psu:[s.width/2+4,0,front-s.offset], side:[(s.width+s.psu)/2,0,0], rear:[0,0,-front],
+    };
+    const {shots,turns=0}=ignitions[plan];
+    const rest={yaw:s.angle as number,pitch:.235,zoom:1,bleed:0,x:0,y:spot.body[1],z:0};
+    return [{at:0,...rest},
+      ...shots.map(({at,aim,rise=0,shift=0,yaw,pitch,zoom,bleed=0})=>({at,yaw,pitch,zoom,bleed,x:spot[aim][0]+shift*s.width,y:spot[aim][1]+rise*s.height,z:spot[aim][2]})),
+      {at:1,...rest,yaw:s.angle+turns*Math.PI*2}];
+  }
   const corner=new T.Vector3();
   // Screen bounds of the mounted enclosure, in canvas NDC.
   function bounds(){
@@ -179,30 +194,27 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     opening=reduced?Number(expanded):T.MathUtils.clamp(opening+(expanded?1:-1.15)*dt/openTime,0,1);
     open=ease(opening);
     intro=reduced?1:Math.min(1,intro+dt*1.45);
+    const length=(controls.onPower?bootDuration:confirmedBootDuration)/1000;
     if(running){
-      boot+=dt*1000/(controls.onPower?bootDuration:confirmedBootDuration);
+      boot+=dt/length;
       if(reduced||boot>=1||!active){running=false; boot=1}
     }
     cinema=running?1:cinema*(reduced?0:Math.exp(-dt*7));
     if(cinema<.002)cinema=0;
-    const t=running?boot:1;
-    const current=active?ramp(t,.17,.39):0;
+    const own=ignitions[controls.plan];
+    const current=active?ramp(running?boot:1,own.power,own.power+.14):0;
     power+=(current-power)*(reduced?1:1-Math.exp(-dt*(active?15:4)));
-    since=!active||running&&boot<.17?-1:since<0?0:since+dt;
-    if(reduced&&active)since=99;
-    // Rotor inertia: a hard start, a brief overshoot at full voltage, a long coast.
-    const demand=!active||running&&boot<.2?0:running?1+.16*ramp(boot,.3,.5)-.16*ramp(boot,.62,.9):1;
-    rpm+=(demand-rpm)*(reduced?1:1-Math.exp(-dt/(demand>rpm?spinUp:spinDown)));
-    if(!demand&&rpm<.004)rpm=0;
-    if(!reduced)spin-=rpm*fullSpeed*dt;
-    const throwTo=active&&(!running||boot>.1)?1:0;
+    since=!active?-1:reduced?99:since<0?0:since+dt;
+    // The switch goes down just before anything answers.
+    const throwTo=active&&(!running||boot>own.power*.6)?1:0;
     if(reduced){lever=throwTo;leverSpeed=0}
     else for(let left=dt;left>0;left-=.008){
       const h=Math.min(left,.008);
       leverSpeed+=((throwTo-lever)*1100-leverSpeed*34)*h;
       lever+=leverSpeed*h;
     }
-    machine.update({power,rpm,rocker:lever,expand:opening,spin,elapsed:reduced?0:elapsed,since,motion:!reduced});
+    machine.update({active,power,rocker:lever,expand:opening,elapsed:reduced?0:elapsed,dt,since,length,motion:!reduced});
+    const rpm=machine.rpm;
     machine.dust.visible=passes.particles&&!reduced&&(active||rpm>0)&&opening<.02;
     if(machine.dust.visible){
       flow+=dt*rpm*1.5;
@@ -215,12 +227,16 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
       lastShadow=shadowPosition;
       renderer.shadowMap.needsUpdate=true;
     }
-    // Camera dolly: control deck -> intake -> profile -> neutral product view.
-    const approach=cinema*(ramp(boot,0,.21)-ramp(boot,.26,.53));
-    const pass=cinema*(ramp(boot,.22,.52)-ramp(boot,.54,.96));
-    const sweep=cinema*(ramp(boot,.38,.72)-ramp(boot,.73,1));
-    const angle=yaw+(1-ease(intro))*.59+(.18-yaw)*approach+(.42-yaw)*pass+.51*sweep;
-    const elevation=pitch+approach*.07-pass*.13+open*.18;
+    // Each machine has its own camera path (ignition.ts), blended out by `cinema`.
+    const shot=framingAt(path,cinema?boot:1);
+    let swing=shot.yaw-s.angle;
+    if(!running)swing=Math.atan2(Math.sin(swing),Math.cos(swing));
+    const angle=yaw+(1-ease(intro))*.59+swing*cinema;
+    const elevation=pitch+(shot.pitch-.235)*cinema+open*.18;
+    // From behind, the flat lid mirrors the key straight into the lens. Dim it
+    // there, as a gaffer would, whether the path or the visitor turned the case.
+    const facing=Math.max(0,Math.cos(angle-2.63))**3;
+    key.intensity=2.5*(1-.86*facing);
     const a=Math.abs(Math.sin(angle)), b=Math.abs(Math.cos(angle));
     const wide=(s.width+s.psu+8+open*275), deep=s.depth+open*235;
     const horizontal=a*deep+b*wide;
@@ -231,16 +247,16 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     const overscan=height/frameHeight, aspect=frameWidth/height;
     const size=Math.max(vertical*1.11*overscan,horizontal*1.12/aspect);
     const radius=size/(2*Math.tan(camera.fov*Math.PI/360));
-    const nearZoom=1+1.03*approach+.24*pass+.08*sweep;
+    const nearZoom=1+(shot.zoom-1)*cinema;
     const detail=expanded?controls.detail:undefined;
     const desiredZoom=detail===undefined?1:1.14;
     detailZoom+=(desiredZoom-detailZoom)*k;
     focusOffset+=((detail===0?.16:detail===1?-.08:0)-focusOffset)*k;
     horizontalOffset+=((detail===1?.18:detail===2?-.05:0)-horizontalOffset)*k;
     const dist=radius/(zoom*nearZoom*detailZoom);
-    target.set(-s.psu*.5*(approach+pass)-s.width*.18*approach,
-      s.height*(-.035+.365*approach+.015*pass+.064*open+focusOffset)+open*exploded*.72,
-      (s.depth*.5-s.offset)*approach+s.depth*.34*pass+open*15+s.depth*horizontalOffset);
+    target.set(shot.x*cinema,
+      s.height*(-.035+.064*open+focusOffset)+(shot.y+s.height*.035)*cinema+open*exploded*.72,
+      shot.z*cinema+open*15+s.depth*horizontalOffset);
     const bleed=(width-frameWidth)/2;
     let reached=dist, slide=0;
     const aim=(distance:number,dx:number,dy:number)=>{
@@ -250,7 +266,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
     };
     aim(dist,0,0);
     if(cinema>0){
-      const fit=(1-open)**3;
+      const fit=(1-open)**3*(1-shot.bleed);
       // Ease the dolly back until the whole width fits, then slide the case
       // under the header line. The base may still drop behind the model rail.
       const inset=overscan>1.05?.045:.015;
@@ -274,7 +290,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
       const grown=(scale-1)*cover.height, wide=(scale-1)*cover.width;
       const shiftY=T.MathUtils.clamp(now.y-rest.y+slide,-Math.max(0,cover.below+grown*(1-cover.y)),Math.max(0,cover.above+grown*cover.y));
       // Only the cinematic arc is a camera move. Dragging turns the machine itself.
-      const arc=T.MathUtils.clamp((angle-yaw)*cinema*-.2*width,-wide*(1-cover.x),wide*cover.x);
+      const arc=T.MathUtils.clamp(own.turns?0:Math.sin(swing*cinema)*-.2*width,-wide*(1-cover.x),wide*cover.x);
       room.style.transform='translate3d('+arc.toFixed(1)+'px,'+shiftY.toFixed(1)+'px,0) scale('+scale.toFixed(4)+')';
     }
     try {reflectFloor();renderer.render(scene,camera)} catch {fail();return}
@@ -285,7 +301,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
       mark.style.visibility=open>.66 && u>15 && u<width-15 && v>offset+15 && v<height-offset-15?'visible':'hidden';
     });
     if(!canvas.dataset.ready)canvas.dataset.ready="true";
-    const diff=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)+Math.abs(Number(expanded)-opening)+Math.abs(controls.zoom-zoom)+Math.abs(power-current)+Math.abs(rpm-demand)+Math.abs(lever-throwTo);
+    const diff=Math.abs(targetYaw-yaw)+Math.abs(targetPitch-pitch)+Math.abs(Number(expanded)-opening)+Math.abs(controls.zoom-zoom)+Math.abs(power-current)+Number(!active&&rpm>0)+Math.abs(lever-throwTo);
     if((active&&!reduced)||intro<1||diff>.0003||running||cinema>0)invalidate();
     else last=0;
   }
@@ -304,10 +320,11 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
       old.dispose();
       scene.add(machine.root);
       reset(); yaw=targetYaw; pitch=targetPitch;
-      intro=0; spin=0; power=next.active&&!next.starting?1:0;
-      rpm=lever=power; leverSpeed=0; since=power?99:-1;
+      intro=0; power=next.active&&!next.starting?1:0;
+      lever=power; leverSpeed=0; since=power?99:-1;
       opening=Number(next.expanded); open=opening; running=false;
       lastView.identity();
+      path=score(next.plan);
     }
     if(!next.starting)running=false;
     if(next.reset!==controls.reset)reset();
@@ -318,7 +335,7 @@ export function createStudio(canvas:HTMLCanvasElement,initial:Controls, fail:()=
       if(next.detail===2){targetYaw=1.15;targetPitch=.53}
     }
     if(next.starting&&(!controls.starting||controls.plan!==next.plan)){
-      reset(); running=true; boot=0; cinema=1;
+      reset(); running=true; boot=0; cinema=1; since=-1;
     }
     controls=next;
     invalidate();
