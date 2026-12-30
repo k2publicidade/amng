@@ -168,16 +168,16 @@ export function floorMirror(id:ModelId){
       void main(){
         vec2 away=max(abs(vWorld.xz-body.xy)-body.zw,0.);float gap=length(away);
         vec4 broad=texture2D(wearMap,vWorld.xz/510.);float fine=texture2D(wearMap,vWorld.xz/83.).a;
-        vec2 uv=vProjected.xy/vProjected.w+vec2((fine-.5)*.006,(broad.a-.5)*.011)*min(1.,gap/26.);
-        float lod=clamp(1.3+gap/58.+broad.r*.6+lift*1.4,0.,5.);
-        vec2 spread=vec2(.0042,.0075)*(.45+gap/115.);
+        vec2 uv=vProjected.xy/vProjected.w+vec2((fine-.5)*.011,(broad.a-.5)*.011)*min(1.,gap/26.);
+        float lod=clamp(.35+gap/34.+broad.r*.7*min(1.,gap/40.)+lift*1.8,0.,5.4);
+        vec2 spread=vec2(.0062,.0082)*(.1+gap/72.+lift*.4);
         vec4 c=textureLod(image,uv,lod)*.34+textureLod(image,uv+spread*vec2(.4,1.),lod)*.18+textureLod(image,uv-spread*vec2(.4,1.),lod)*.18
           +textureLod(image,uv+spread*vec2(-1.,.45),lod)*.15+textureLod(image,uv+spread*vec2(1.,-.45),lod)*.15;
         float facing=clamp(normalize(cameraPosition-vWorld).y,0.,1.);
         float fresnel=.035+.965*pow(1.-facing,5.);
-        float polish=mix(.55,1.1,smoothstep(.3,.7,broad.r))*mix(.8,1.1,fine);
+        float polish=mix(.55,1.1,smoothstep(.3,.7,broad.r))*mix(.62,1.18,fine);
         // Little light reaches the last centimetres under the case.
-        float open=mix(.1,1.,smoothstep(0.,88.,gap+lift*88.));
+        float open=mix(.26,1.,smoothstep(0.,64.,gap+lift*64.));
         vec3 light=min(c.rgb,vec3(.9))*fresnel*polish*strength*open*exp(-gap/250.);
         gl_FragColor=vec4(light,1.);
         #include <tonemapping_fragment>
@@ -272,6 +272,8 @@ export function occlusionMaps(){
     strip:make(32,64,(u,v)=>.86*v**2.6*Math.min(1,Math.min(u,1-u)*14)),
     // The red skirting line catches the lower rear of the case as a band.
     wash:make(64,64,(u,v)=>.9*(1-v)**2.4*T.MathUtils.smoothstep(u,.08,1)),
+    // Studio card seen in a satin sheet: bright band towards the upper rear.
+    fall:make(64,64,(u,v)=>{const t=u*.8+v*.32;return .95*(1-T.MathUtils.smoothstep(t,.05,.78))+.5*T.MathUtils.smoothstep(t,.9,1.12)}),
     spot:make(64,64,(u,v)=>.8*(1-T.MathUtils.smoothstep(Math.hypot(u-.5,v-.5)*2,.35,1))),
   };
 }
