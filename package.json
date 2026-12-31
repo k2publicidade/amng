@@ -16,10 +16,12 @@
     "start": "node build/server/index.js",
     "start:source": "tsx server/index.ts",
     "test": "tsx --test tests/*.test.ts",
+    "smoke": "tsx scripts/smoke-escopo.ts",
     "test:postgres": "node scripts/test-postgres.mjs",
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
     "@fontsource/barlow-condensed": "5.3.0",
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@fontsource/ibm-plex-sans": "5.3.0",

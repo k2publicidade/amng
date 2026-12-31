@@ -45,13 +45,14 @@ export const DEFAULT_BOOTSTRAP: BootstrapData = {
   csrfToken: 'public-preview-token',
   plans: DEFAULT_PLANS,
   wallets: [
-    { id: 'deposit', label: 'Depósitos', balanceCents: 0, reservedCents: 0, availableCents: 0 },
-    { id: 'earnings', label: 'Rendimentos', balanceCents: 0, reservedCents: 0, availableCents: 0 },
-    { id: 'affiliate', label: 'Afiliados', balanceCents: 0, reservedCents: 0, availableCents: 0 },
+    { id: 'deposit', label: 'Compras', balanceCents: 0, reservedCents: 0, availableCents: 0, purchasable: true, withdrawable: false },
+    { id: 'rescued', label: 'Resgatado', balanceCents: 0, reservedCents: 0, availableCents: 0, purchasable: true, withdrawable: false },
+    { id: 'earnings', label: 'Rendimentos', balanceCents: 0, reservedCents: 0, availableCents: 0, purchasable: false, withdrawable: true },
+    { id: 'affiliate', label: 'Bonificação', balanceCents: 0, reservedCents: 0, availableCents: 0, purchasable: false, withdrawable: true },
   ],
   miners: [],
   ledger: [],
-  network: { members: [], directCount: 0, activeCount: 0, totalCount: 0, referralCode: '', commissionCents: 0, commissionRates: [] },
+  network: { members: [], directCount: 0, activeCount: 0, totalCount: 0, referralCode: '', referralReleased: false, commissionCents: 0, commissionRates: [], firstEligiblePurchaseConsumed: false },
   career: {
     pulse: 0, power: 0, stage: null, nextStage: 'IGNITION', nextPulse: 45, nextPower: 20,
     confirmedSalaryCents: 0, proposedSalaryCents: 2000, qualificationMonths: 0,

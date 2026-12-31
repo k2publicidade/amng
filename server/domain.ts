@@ -20,6 +20,14 @@ export function applyBps(principal: number, bps: number) {
   if (!Number.isInteger(bps) || bps < 0 || bps > 10000) reject(422,'INVALID_RATE','Taxa inválida.');
   return Number(BigInt(principal) * BigInt(bps) / 10000n);
 }
+/** Multipliers above 100% (ceilings) share the same integer truncation policy. */
+export function mulBps(principal: number, bps: number) {
+  cents(principal);
+  if (!Number.isInteger(bps) || bps < 0 || bps > 1_000_000) reject(422,'INVALID_RATE','Taxa inválida.');
+  return Number(BigInt(principal) * BigInt(bps) / 10000n);
+}
+/** Every date shown to a participant uses America/Sao_Paulo (UTC-3, no daylight saving). */
+export function brazilDate(milliseconds = Date.now()) { return new Date(milliseconds - 3 * 3_600_000).toISOString().slice(0,10); }
 export function canonicalPayload(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalPayload).join(',')}]`;
   if (value && typeof value === 'object') return `{${Object.entries(value).sort(([a],[b]) => a.localeCompare(b)).map(([key,item]) => `${JSON.stringify(key)}:${canonicalPayload(item)}`).join(',')}}`;
@@ -69,13 +77,17 @@ export async function idempotent(tx: Executor, user: Row, command: string, key: 
     [String(user.scope),String(user.id),command,key,payloadHash,result,iso()]);
   return result;
 }
+/** Business rules defined by the consolidated scope run while the administrative switch is
+ * published. A rule marked pending keeps its operation disabled; no code edit is needed to
+ * release or suspend a published module. */
 export async function requireFinancialRule(tx: Executor, user: Row, rule: string) {
   const config = await tx.get('SELECT enabled,status FROM product_rules WHERE scope = ? AND id = ?', [String(user.scope),rule]);
-  if (Number(user.is_demo) === 1 && rule !== 'cycles' && (!config || config.status !== 'NOT_APPLICABLE')) return;
-  if (!config || config.status !== 'CONFIRMED' || Number(config.enabled) !== 1) reject(409,'RULE_PENDING','Esta operação aguarda aprovação de regras e homologação operacional.');
-  // No real provider/policy has been supplied. Editing a flag cannot manufacture that approval.
-  reject(409,'INTEGRATION_REQUIRED','Esta operação requer uma política financeira completa e uma integração homologada.');
+  if (config && config.status === 'CONFIRMED' && Number(config.enabled) === 1) return config;
+  reject(409,'RULE_PENDING','Esta operação ainda não está liberada para a sua conta.');
 }
+export const WALLET_IDS: WalletId[] = ['deposit','rescued','earnings','affiliate'];
+/** Money always moves in whole cents; a fraction of a cent is not a valid operation. */
+export function sum(values: number[]) { return values.reduce((total,value) => total + value, 0); }
 const clamp = (value: number, max: number) => Math.min(max,Math.max(0,value));
 export function calculatePulse(input: { power: number; previousPower: number; retainedPower: number; completedWeighted: number; eligibleWeighted: number; lines: number[] }): CareerComponent[] {
   const zero = input.power === 0;

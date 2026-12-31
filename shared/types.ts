@@ -1,9 +1,10 @@
-export type WalletId = 'deposit' | 'earnings' | 'affiliate';
+export type WalletId = 'deposit' | 'rescued' | 'earnings' | 'affiliate';
 export type AppMode = 'demo' | 'account' | 'public';
 export interface User {
   id: string; name: string; email: string; role: UserRole; permissions: AdminPermission[];
   isDemo: boolean; twoFactorEnabled: boolean; referralCode: string; createdAt: string;
   status?: 'ACTIVE' | 'BLOCKED';
+  phone?: string | null; referralReleased?: boolean; sponsorName?: string | null;
 }
 export interface Plan {
   id: string; name: string; coin: string; algorithm: string; machine: string;
@@ -12,15 +13,20 @@ export interface Plan {
 }
 export interface Wallet {
   id: WalletId; label: string; balanceCents: number; reservedCents: number; availableCents: number;
+  withdrawable?: boolean; purchasable?: boolean;
 }
 export interface Miner {
   id: string; planId: string; planName: string; coin: string; machine: string; image: string;
   color: string; principalCents: number; rateBps: number; powerWeight: number;
-  status: 'READY' | 'MINING' | 'PAUSED' | 'EXPIRED' | 'CANCELLED';
+  status: 'READY' | 'MINING' | 'PAUSED' | 'EXPIRED' | 'CANCELLED' | 'COMPLETED';
   startedAt: string; expiresAt: string; cycleStartedAt: string | null;
   cycleEndsAt: string | null; pausedAt: string | null; nextActivationAt: string | null; cycleCount: number;
   totalEarnedCents: number; cycleEstimatedCents: number; allocatedHashrate: number | null;
   hashrateUnit: string | null; hardwareStatus: 'UNAVAILABLE' | 'ONLINE' | 'OFFLINE'; isDemo: boolean;
+  nominalCents: number; rescuedCents: number; commissionEligible: boolean;
+  mode: 'MANUAL' | 'AUTO'; autoRetentionBps: number; ceilingCents: number;
+  remainingCeilingCents: number; sharingCents: number; sharingBps: number | null;
+  cycleSharingCents: number; closedReason: string | null;
 }
 export interface LedgerEntry {
   id: string; wallet: WalletId; amountCents: number; kind: string; description: string;
@@ -41,8 +47,9 @@ export interface NetworkMember {
 }
 export interface NetworkData {
   members: NetworkMember[]; directCount: number; activeCount: number; totalCount: number;
-  referralCode: string; commissionCents: number;
+  referralCode: string; referralReleased: boolean; commissionCents: number;
   commissionRates: { level: number; firstBps: number | null; recurringBps: number }[];
+  firstEligiblePurchaseConsumed: boolean;
 }
 export interface CareerComponent {
   id: string; name: string; score: number; max: number; description: string;
@@ -62,9 +69,17 @@ export interface CareerData {
     bonusFundedCents: number; bonusPaidCents: number; bonusAvailableCents: number; reserveCents: number;
   };
 }
+export interface MarketRedemption {
+  kind: 'EARLY' | 'CEILING'; principalCents: number; earningsCents: number;
+  baseCents: number; feeCents: number; returnedCents: number; requestedAt: string;
+}
 export interface MarketPosition {
   id: string; principalCents: number; earningsCents: number; createdAt: string;
   status: 'ACTIVE' | 'WITHDRAWAL_PENDING' | 'CLOSED';
+  ceilingCents?: number; remainingCents?: number; rateBps?: number;
+  closedAt?: string | null; closedReason?: string | null; returnedCents?: number | null;
+  redemption?: MarketRedemption | null;
+  earlyRedemptionPreview?: { baseCents: number; feeCents: number; returnedCents: number } | null;
 }
 export interface CycleOffer {
   id: string; name: string; days: number; priceCents: number; rateBps: number | null;
@@ -82,11 +97,19 @@ export interface SupportTicket {
   id: string; subject: string; message: string; status: 'OPEN' | 'ANSWERED' | 'CLOSED';
   createdAt: string; reply: string | null;
 }
+export interface BusinessParameters {
+  withdrawalMinimumCents: number; withdrawalFeeBps: number; withdrawalDeadlineHours: number;
+  autoRetentionBps: number; miningCeilingBps: number;
+  profitSharingMinBps: number; profitSharingMaxBps: number;
+  marketMinimumCents: number; marketRateBps: number; marketCeilingBps: number;
+  marketEarlyRedemptionFeeBps: number; marketReturnDeadlineHours: number;
+}
 export interface BootstrapData {
   mode: AppMode; user: User | null; csrfToken: string; demoEnabled?: boolean;
   plans: Plan[]; wallets: Wallet[]; miners: Miner[]; ledger: LedgerEntry[];
   network: NetworkData; career: CareerData; marketPositions: MarketPosition[];
   cycles: CycleOffer[]; rules: ProductRule[]; integrations: Integration[]; tickets: SupportTicket[];
+  parameters?: BusinessParameters;
   dashboard: {
     todayMiningCents: number; totalMiningCents: number; profitSharingCents: number;
     productionHistory: { date: string; miningCents: number; sharingCents: number }[];
@@ -100,8 +123,10 @@ export interface AdminData {
   users: User[]; rules: ProductRule[]; plans: Plan[]; integrations: Integration[];
   audit: { id: string; actor: string; action: string; target: string; details: string; createdAt: string }[];
   tickets: (SupportTicket & { userName: string })[];
-  payments: { id: string; userName: string; type: string; amountCents: number; status: string; createdAt: string }[];
+  payments: { id: string; userName: string; type: string; amountCents: number; status: string; createdAt: string; provider?: string; feeCents?: number; netCents?: number }[];
   coupons: { id: string; code: string; discountBps: number; maxUses: number; uses: number; expiresAt: string; active: boolean }[];
+  parameters?: BusinessParameters;
+  profitSharing?: { date: string; rateBps: number; actor: string; createdAt: string }[];
   totals: { users: number | null; contracts: number | null; depositsCents: number | null; pendingPayments: number | null };
 }
 export interface CareerPreview {

@@ -5,6 +5,7 @@ import { applyBps, balance, DAY, DomainError, iso, postLedger } from '../server/
 import { activate, closeMarket, convert, deposit, openMarket, processDemo, purchase, reconcilePayment, withdrawal } from '../server/finance.ts';
 import { bootstrap } from '../server/queries.ts';
 import { database, demoUser, fund } from './helpers.ts';
+import type { BootstrapData } from '../shared/types.ts';
 
 test('catalog preserves all seven documented prices, rates, weights and unknown cycle rates',()=>{
   assert.deepEqual(PLANS.map(p=>[p.id,p.priceCents,p.rateBps,p.powerWeight,p.durationDays]),[['sc',2500,70,1,130],['etc',8000,74,2,130],['ckb',16000,77,4,130],['kda',35000,82,7,130],['alph',60000,86,11,130],['doge',140000,89,20,130],['btc',300000,92,36,130]]);
@@ -61,20 +62,35 @@ test('withdrawals reserve immediately, uncertainty preserves reservation, and re
   const db=await database();t.after(()=>db.close());const user=await db.transaction(tx=>demoUser(tx));
   await db.transaction(tx=>postLedger(tx,{user,wallet:'earnings',amount:10000,key:'earnings:seed',kind:'TEST',description:'test',reference:'TEST'}));
   const id=await db.transaction(tx=>withdrawal(tx,user,{wallet:'earnings',amountCents:4000,idempotencyKey:'withdrawal-stable'}));
-  let data=await bootstrap(db,user,'csrf');assert.equal(data.wallets[1].availableCents,6000);assert.equal(data.wallets[1].reservedCents,4000);
-  await db.transaction(tx=>reconcilePayment(tx,user,id,{status:'REVIEW_REQUIRED'}));data=await bootstrap(db,user,'csrf');assert.equal(data.wallets[1].reservedCents,4000);
+  const wallet=(data:BootstrapData)=>data.wallets.find(item=>item.id==='earnings')!;
+  let data=await bootstrap(db,user,'csrf');assert.equal(wallet(data).availableCents,6000);assert.equal(wallet(data).reservedCents,4000);
+  await db.transaction(tx=>reconcilePayment(tx,user,id,{status:'REVIEW_REQUIRED'}));data=await bootstrap(db,user,'csrf');assert.equal(wallet(data).reservedCents,4000);
   await db.transaction(tx=>reconcilePayment(tx,user,id,{status:'REJECTED',reference:'DEMO-REJECTED'}));await db.transaction(tx=>reconcilePayment(tx,user,id,{status:'REJECTED',reference:'DEMO-REJECTED'}));
-  data=await bootstrap(db,user,'csrf');assert.equal(data.wallets[1].availableCents,10000);assert.equal(data.wallets[1].reservedCents,0);
+  data=await bootstrap(db,user,'csrf');assert.equal(wallet(data).availableCents,10000);assert.equal(wallet(data).reservedCents,0);
   assert.equal((await db.get("SELECT COUNT(*) AS count FROM ledger_entries WHERE reference=? AND kind='WITHDRAWAL_REFUND'",[id]))?.count,1);
   await assert.rejects(db.transaction(tx=>reconcilePayment(tx,user,id,{status:'PAID',reference:'DEMO-INVALID'})));
 });
-test('wallet conversion conserves available funds and market principal/earnings are released once',async t=>{
+test('withdrawals keep a 10% fee and a US$ 4 minimum, and only earnings and bonuses can leave',async t=>{
+  const db=await database();t.after(()=>db.close());const user=await db.transaction(tx=>demoUser(tx));
+  await db.transaction(tx=>postLedger(tx,{user,wallet:'earnings',amount:10000,key:'earnings:fee',kind:'TEST',description:'test',reference:'TEST'}));
+  await db.transaction(tx=>postLedger(tx,{user,wallet:'rescued',amount:10000,key:'rescued:fee',kind:'TEST',description:'test',reference:'TEST'}));
+  await assert.rejects(db.transaction(tx=>withdrawal(tx,user,{wallet:'earnings',amountCents:399,idempotencyKey:'withdrawal-minimum'})),(error:unknown)=>error instanceof DomainError&&error.code==='WITHDRAWAL_MINIMUM');
+  await assert.rejects(db.transaction(tx=>withdrawal(tx,user,{wallet:'rescued',amountCents:1000,idempotencyKey:'withdrawal-rescued'})),(error:unknown)=>error instanceof DomainError&&error.code==='WALLET_RESTRICTED');
+  await assert.rejects(db.transaction(tx=>withdrawal(tx,user,{wallet:'deposit',amountCents:1000,idempotencyKey:'withdrawal-deposit'})),(error:unknown)=>error instanceof DomainError&&error.code==='WALLET_RESTRICTED');
+  const id=await db.transaction(tx=>withdrawal(tx,user,{wallet:'earnings',amountCents:400,idempotencyKey:'withdrawal-fee-probe'}));
+  const payment=await db.get('SELECT amount_cents,fee_cents,net_cents FROM payments WHERE id=?',[id]);
+  assert.equal(Number(payment?.amount_cents),400);assert.equal(Number(payment?.fee_cents),40);assert.equal(Number(payment?.net_cents),360);
+});
+test('wallet conversions are discontinued and the market returns capital to the rescued balance',async t=>{
   const db=await database();t.after(()=>db.close());const user=await db.transaction(tx=>demoUser(tx));
   await db.transaction(tx=>postLedger(tx,{user,wallet:'earnings',amount:10000,key:'conversion:seed',kind:'TEST',description:'test',reference:'TEST'}));
-  await db.transaction(tx=>convert(tx,user,{from:'earnings',amountCents:5000,idempotencyKey:'conversion-stable'}));assert.equal(await balance(db,String(user.id),'deposit'),5000);assert.equal(await balance(db,String(user.id),'earnings'),5000);
+  await assert.rejects(db.transaction(tx=>convert(tx,user,{from:'earnings',amountCents:5000,idempotencyKey:'conversion-stable'})),(error:unknown)=>error instanceof DomainError&&error.code==='CONVERSION_UNAVAILABLE');
+  await db.transaction(tx=>postLedger(tx,{user,wallet:'deposit',amount:5000,key:'market:seed',kind:'TEST',description:'test',reference:'TEST'}));
   const now=Date.UTC(2026,8,1);const id=await db.transaction(tx=>openMarket(tx,user,{amountCents:5000,idempotencyKey:'market-entry-key'},now));
-  await db.transaction(tx=>closeMarket(tx,user,id,'market-withdraw-key',now+2*DAY));await db.transaction(tx=>closeMarket(tx,user,id,'market-withdraw-key',now+2*DAY));
-  assert.equal(await balance(db,String(user.id),'deposit'),5000);assert.equal(await balance(db,String(user.id),'earnings'),5040);
+  await db.transaction(tx=>closeMarket(tx,user,id,'market-withdraw-key',now+2*DAY));
+  await db.transaction(tx=>closeMarket(tx,user,id,'market-withdraw-key',now+2*DAY));
+  // Capital 50.00 with 0.40 on two complete cycles: base 49.60, fee 5% 2.48, return 47.12.
+  assert.equal(await balance(db,String(user.id),'rescued'),4712);assert.equal(await balance(db,String(user.id),'earnings'),10040);
   const journals=await db.all('SELECT journal_id,SUM(amount_cents) AS total FROM accounting_lines GROUP BY journal_id');assert.ok(journals.every(j=>Number(j.total)===0));
 });
 test('deposit callback-free simulator requires no remote payment and remains idempotent',async t=>{

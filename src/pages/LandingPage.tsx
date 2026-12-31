@@ -1,225 +1,105 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
-import { Activity, ArrowRight, ArrowUpRight, Check, Cpu, GitBranch, ShieldCheck, Zap } from 'lucide-react';
-import type { BootstrapData } from '../../shared/types';
+import { ArrowDown, ArrowRight, ArrowUpRight, Menu, Minus, Plus, X } from 'lucide-react';
+import type { BootstrapData, Plan } from '../../shared/types';
 import { post } from '../lib/api';
-import { money, percent } from '../lib/format';
-import { revealSection, fadeUp, scaleIn, staggerContainer, dynamicEase } from '../lib/animations';
+import { money } from '../lib/format';
 import Brand from '../components/Brand';
-import MinerVisual from '../components/MinerVisual';
+import Dialog from '../components/Dialog';
+import Showroom from '../components/studio/Showroom';
+import { poster } from '../components/studio/catalog';
+import './landing.css';
 
 interface Props { data: BootstrapData; authenticated: (data: BootstrapData) => void; notify: (message: string, tone?: 'success' | 'error' | 'info') => void }
 
-export default function LandingPage({ data, authenticated, notify }: Props) {
-  const [selected, setSelected] = useState('alph');
-  const [busy, setBusy] = useState(false);
-  const [mobileMenu, setMobileMenu] = useState(false);
-  const navigate = useNavigate();
-  const plans = data?.plans ?? [];
-  const plan = plans.find(p => p.id === selected) ?? plans[0];
-  const demo = async () => { if (!data.demoEnabled) { navigate(data.user ? '/app' : '/register'); return; } setBusy(true); try { const value = await post<BootstrapData>('/auth/demo'); authenticated(value); navigate('/app'); } catch (error) { notify((error as Error).message, 'error'); } finally { setBusy(false); } };
-
-  return (
-    <div className="landing-page">
-      <header className="landing-header">
-        <Link to="/" aria-label="American Mining"><Brand /></Link>
-        <nav className={mobileMenu ? 'open' : ''}>
-          <a href="#technology">A operação</a>
-          <a href="#cloud-plans">Cloud Mining</a>
-          <a href="#ecosystem">Ecossistema</a>
-        </nav>
-        <div>
-          <Link className="landing-login" to={data.user ? '/app' : '/login'}>{data.user ? 'Minha operação' : 'Entrar'}<ArrowUpRight size={15} /></Link>
-          <Link className="button button-primary" to="/register">Começar agora <ArrowUpRight size={15} /></Link>
-          <button className="icon-button landing-menu" aria-label="Abrir menu" aria-expanded={mobileMenu} onClick={() => setMobileMenu(!mobileMenu)}>
-            <span>☰</span>
-          </button>
+export default function LandingPage({data,authenticated,notify}:Props) {
+  const [selected,setSelected]=useState('btc');
+  const [detail,setDetail]=useState<Plan|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [menu,setMenu]=useState(false);
+  const navigate=useNavigate();
+  const demo = async (plan?:Plan) => {
+    if(data.user){navigate(plan?'/app/plans?plan='+plan.id:'/app');return}
+    if(!data.demoEnabled){navigate('/register');return}
+    setBusy(true);
+    try {
+      const value=await post<BootstrapData>('/auth/demo');
+      authenticated(value);
+      navigate(plan?'/app/plans?plan='+plan.id:'/app');
+    } catch(error){setDetail(null);notify((error as Error).message,'error')}
+    finally {setBusy(false)}
+  };
+  const choose=(plan:Plan)=>{
+    setDetail(null);
+    setSelected(plan.id);
+    document.getElementById('machines')?.scrollIntoView();
+  };
+  const cta=busy?'Preparando demonstração…':data.user?'Minha operação':data.demoEnabled?'Explorar a plataforma':'Criar conta';
+  return <div className="amng-home" id="machines">
+    <header className="amng-mast" onKeyDown={e=>{if(e.key==='Escape')setMenu(false)}}>
+      <Link to="/" aria-label="American Mining"><Brand/></Link>
+      <nav className={menu?'is-open':''} onClick={()=>setMenu(false)} aria-label="Principal">
+        <a href="#machines">Máquinas</a>
+        <a href="#cloud-plans">Planos Cloud</a>
+        <a href="#technology">Como funciona</a>
+        {data.demoEnabled&&!data.user&&<button disabled={busy} onClick={()=>demo()}>Demonstração <ArrowUpRight size={14}/></button>}
+      </nav>
+      <div>
+        {!data.user&&<Link to="/login">Entrar</Link>}
+        <Link className="mast-action" to={data.user?'/app':'/register'}>{data.user?'Minha operação':'Criar conta'}<ArrowUpRight size={16}/></Link>
+        <button className="mast-menu" aria-label={menu?'Fechar menu':'Abrir menu'} aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
+      </div>
+    </header>
+    <main>
+      <Showroom plans={data.plans} selected={selected} onSelect={setSelected} onDetails={setDetail}/>
+      <section className="amng-section" id="cloud-plans">
+        <div className="studio-kicker"><span className="studio-rule"/> Catálogo <i/> {data.plans.length} modelos</div>
+        <div className="amng-intro"><h2>Planos Cloud<span>.</span></h2>
+          <p>Compare modelos e prazos. Os preços estão em dólar americano. A disponibilidade depende das regras de cada plano.</p>
         </div>
-      </header>
-
-      <main>
-        <section className="landing-hero">
-          <div className="landing-hero-grid" aria-hidden="true" />
-          <motion.div
-            className="hero-copy"
-            initial="hidden"
-            animate="visible"
-            variants={staggerContainer(0.09, 0.1)}
-          >
-            <motion.p className="eyebrow" variants={fadeUp}>
-              <span className="status-dot" />AMERICAN MINING / CLOUD MINING SERVICE
-            </motion.p>
-            <motion.h1 variants={fadeUp}>
-              A NOVA FORÇA<br />DA <span>MINERAÇÃO.</span>
-            </motion.h1>
-            <motion.p className="hero-description" variants={fadeUp}>
-              Tecnologia que você acompanha.<br />Uma operação que você controla.
-            </motion.p>
-            <motion.div className="hero-cta" variants={fadeUp}>
-              <button className="button button-primary" disabled={busy} onClick={demo}>
-                {busy ? 'Preparando demonstração...' : data.demoEnabled ? 'Explorar a plataforma' : 'Criar minha conta'}<ArrowUpRight size={18} />
-              </button>
-              <a href="#cloud-plans" className="hero-text-link">Conheça as máquinas <ArrowRight size={17} /></a>
-            </motion.div>
-            <motion.p className="demo-caption" variants={fadeUp}>
-              {data.demoEnabled ? 'Uma experiência interativa. Dados demonstrativos, sem depósito.' : 'Acompanhe sua conta, equipamentos e atendimento em uma só central.'}
-            </motion.p>
-            <motion.div className="hero-proof" variants={fadeUp}>
-              <span><Cpu size={18} /><b>7</b> modelos Cloud</span>
-              <span><Activity size={18} />Controle por ciclo</span>
-              <span><ShieldCheck size={18} />Registro de cada crédito</span>
-            </motion.div>
-          </motion.div>
-
-          <motion.div
-            className="landing-machine"
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: dynamicEase, delay: 0.2 }}
-          >
-            <span className="machine-side-caption">ENGINEERED FOR YOUR NEXT MOVE</span>
-            <div className="landing-machine-orbit" aria-hidden="true" />
-            <MinerVisual planId={selected} variant="hero" active />
-            <div className="landing-machine-floor" aria-hidden="true" />
-            <div className="landing-machine-details">
-              <div>
-                <small>EM EXIBIÇÃO / {String(plans.findIndex(p => p.id === selected) + 1).padStart(2, '0')}</small>
-                <h2>{plan?.machine}</h2>
-                <span>{plan?.coin} <b>·</b> {plan?.algorithm}</span>
-              </div>
-              <span className="landing-model-price">
-                <small>Plano Cloud a partir de</small>
-                <strong>{money(plan?.priceCents ?? 0)}</strong>
-              </span>
-            </div>
-            <div className="landing-machine-selectors">
-              {plans.map(p => (
-                <button
-                  key={p.id}
-                  aria-label={'Exibir ' + p.machine}
-                  aria-pressed={selected === p.id}
-                  className={selected === p.id ? 'selected' : ''}
-                  onClick={() => setSelected(p.id)}
-                >
-                  {p.coin}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-
-          <div className="landing-hero-footer">
-            <span>01 — AMNG CONTROL CENTER</span>
-            <a href="#technology">CONHEÇA A OPERAÇÃO <span>↓</span></a>
-            <span>TECNOLOGIA. POTÊNCIA. CONEXÃO.</span>
-          </div>
-        </section>
-
-        <motion.section
-          id="technology"
-          className="landing-section technology-section"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-60px' }}
-          variants={revealSection}
-        >
-          <div className="section-intro">
-            <p className="eyebrow">01 / SUA OPERAÇÃO, POR INTEIRO</p>
-            <h2>MAIS VISIBILIDADE.<br /><span>EM CADA MOVIMENTO.</span></h2>
-            <p>Máquinas, ciclos, carteiras e rede. Uma central para entender sua operação do começo ao crédito.</p>
-          </div>
-          <motion.div className="technology-features" variants={staggerContainer(0.08)}>
+        <div className="amng-comparison">
+          <div className="compare-line"><span>Máquina</span><span>Moeda</span><span>Algoritmo</span><span>Prazo</span><span>Preço</span></div>
+          {data.plans.map(plan=><button key={plan.id} className="compare-line" onClick={()=>setDetail(plan)}>
+            <span><img loading="lazy" src={poster(plan.id)} alt=""/>{plan.machine}</span>
+            <span>{plan.coin}</span><span>{plan.algorithm}</span><span>{plan.durationDays} dias</span>
+            <strong>{money(plan.priceCents)}</strong><ArrowUpRight size={19}/>
+          </button>)}
+        </div>
+      </section>
+      <section id="technology" className="amng-section amng-how">
+        <div className="studio-kicker"><span className="studio-rule"/> American Mining</div>
+        <div className="amng-intro"><h2>Como funciona<span>.</span></h2></div>
+        <div className="amng-guide">
+          <figure><img src="/assets/studio/film/btc-scene-on.webp" alt="Avalon A1566 ligada, em detalhe" loading="lazy"/></figure>
+          <div>
             {[
-              { icon: PowerIcon, title: 'Ative. Acompanhe.', desc: 'Inicie seus ciclos Cloud e acompanhe o tempo até o próximo crédito confirmado.', n: '01' },
-              { icon: ShieldCheck, title: 'Cada crédito tem origem.', desc: 'Carteiras com finalidade definida e um extrato que acompanha seus movimentos.', n: '02' },
-              { icon: GitBranch, title: 'Veja sua rede evoluir.', desc: 'Conexões, potência e indicadores de carreira em uma visão clara.', n: '03' },
-            ].map(f => (
-              <motion.article key={f.n} variants={scaleIn} whileHover={{ y: -4, transition: { duration: 0.2 } }}>
-                <span className="feature-number">{f.n}</span>
-                <f.icon size={24} strokeWidth={1.4} />
-                <h3>{f.title}</h3>
-                <p>{f.desc}</p>
-              </motion.article>
-            ))}
-          </motion.div>
-        </motion.section>
-
-        <motion.section
-          id="cloud-plans"
-          className="landing-section cloud-section"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-60px' }}
-          variants={revealSection}
-        >
-          <div className="section-intro">
-            <p className="eyebrow">02 / CLOUD MINING</p>
-            <h2>ESCOLHA SUA<br /><span>PRÓXIMA MÁQUINA.</span></h2>
-            <p>Modelos definidos no catálogo AMNG. Explore preços, duração e as regras de cada plano.</p>
+              ['O que acontece ao ligar a máquina?', 'Na vitrine, o botão inicia uma simulação. Arraste para girar o modelo ou use a vista explodida para conhecer as peças. Isso não liga hardware físico, contrata planos ou gera rendimentos.'],
+              ['Como acompanho um ciclo?', 'Na plataforma, abra Minhas máquinas e escolha um contrato disponível. Após a confirmação da ativação, o painel exibe o tempo do ciclo e os registros da operação.'],
+              ['Onde ficam os créditos?', 'Em Carteiras, você pode consultar os lançamentos e a origem dos créditos. Na demonstração, os valores são ilustrativos e ficam restritos à sua sessão.'],
+              ['O que está disponível no ecossistema?', 'O AMNG Cloud reúne planos, máquinas e histórico. A área Minha rede mostra conexões e dados de carreira. Pool, Host, OS e Market estão em preparação.']
+            ].map(([q,a],i)=><details name="guide" key={q} open={i===0}>
+              <summary><small>0{i+1}</small>{q}<Plus/><Minus/></summary><p>{a}</p>
+            </details>)}
+            <button className="button button-primary" onClick={()=>demo()} disabled={busy}>{cta}<ArrowRight size={18}/></button>
           </div>
-          <motion.div className="landing-plan-grid" variants={staggerContainer(0.06)}>
-            {plans.map((p, i) => (
-              <motion.article key={p.id} variants={scaleIn} whileHover={{ y: -4, transition: { duration: 0.2 } }}>
-                <header>
-                  <span className="mono">0{i + 1} / {p.coin}</span>
-                  <span className="coin-tag" style={{ color: p.color }}>{p.coin}</span>
-                </header>
-                <MinerVisual planId={p.id} variant="card" />
-                <h3>{p.machine}</h3>
-                <p>{p.algorithm} <span>·</span> {p.durationDays} dias</p>
-                <div>
-                  <strong>{money(p.priceCents)}</strong>
-                  <button aria-label={'Conhecer ' + p.machine} onClick={demo} disabled={busy}>
-                    <ArrowUpRight size={22} />
-                  </button>
-                </div>
-                <small>Regras financeiras sujeitas à aprovação operacional.</small>
-              </motion.article>
-            ))}
-          </motion.div>
-        </motion.section>
-
-        <motion.section
-          id="ecosystem"
-          className="landing-section ecosystem-section"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-60px' }}
-          variants={revealSection}
-        >
-          <p className="eyebrow">03 / UM ECOSSISTEMA CONECTADO</p>
-          <h2>MINING IS JUST<br /><span>THE BEGINNING.</span></h2>
-          <div className="ecosystem-line">
-            {['CLOUD', 'POOL', 'HOST', 'OS', 'MARKET'].map((item, i) => (
-              <motion.div key={item} variants={fadeUp}>
-                <span className="mono">0{i + 1}</span>
-                <strong>AMNG {item}</strong>
-                <small>{i === 0 ? 'Sua central de mineração' : 'Integração em preparação'}</small>
-              </motion.div>
-            ))}
-          </div>
-          <motion.div className="landing-final-cta" variants={scaleIn}>
-            <div>
-              <h3>SUA PRÓXIMA OPERAÇÃO<br />COMEÇA AQUI.</h3>
-              <p>{data.demoEnabled ? 'Entre na demonstração e conheça a experiência.' : 'Crie sua conta para acessar sua central.'}</p>
-            </div>
-            <button className="button button-primary" onClick={demo} disabled={busy}>
-              Abrir plataforma <ArrowUpRight size={21} />
-            </button>
-          </motion.div>
-        </motion.section>
-      </main>
-
-      <footer className="landing-footer">
-        <Brand />
-        <div>
-          <p>AMERICAN MINING</p>
-          <span>© {new Date().getFullYear()} AMNG. Cloud Mining Service.</span>
         </div>
-        <p>Os indicadores financeiros exibidos na demonstração são ilustrativos. A operação real depende de regras aprovadas e integrações homologadas.</p>
-        <Link to="/login">Entrar <ArrowUpRight size={16} /></Link>
-      </footer>
-    </div>
-  );
+      </section>
+    </main>
+    <footer className="amng-footer"><Brand/><p>© {new Date().getFullYear()} American Mining</p><Link to={data.user?'/app':'/login'}>{data.user?'Minha operação':'Entrar'}</Link><a href="#machines">Voltar ao topo <ArrowDown size={15}/></a></footer>
+    <Dialog open={!!detail} onClose={()=>setDetail(null)} title="Plano Cloud" className="studio-detail">
+      {detail&&<>
+        <img src={poster(detail.id)} alt=""/>
+        <h3>{detail.machine}</h3>
+        <dl>
+          <div><dt>Moeda</dt><dd>{detail.coin}</dd></div>
+          <div><dt>Algoritmo</dt><dd>{detail.algorithm}</dd></div>
+          <div><dt>Prazo</dt><dd>{detail.durationDays} dias</dd></div>
+          <div><dt>Preço do plano</dt><dd>{money(detail.priceCents)}</dd></div>
+        </dl>
+        <p>{detail.status==='PAUSED'?'Plano pausado. ':''}A simulação não gera créditos. A contratação depende da disponibilidade e das regras aprovadas na plataforma.</p>
+        <button className="button button-primary full-width" disabled={busy} onClick={()=>demo(detail)}>{cta}<ArrowUpRight size={17}/></button>
+        <button className="button button-secondary full-width" onClick={()=>choose(detail)}>Ver máquina</button>
+      </>}
+    </Dialog>
+  </div>;
 }
-function PowerIcon(props: { size?: number; strokeWidth?: number }) { return <Zap {...props} />; }

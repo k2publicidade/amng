@@ -5,6 +5,7 @@ import {
   Download, FileText, LoaderCircle, RefreshCw, Search, ShieldCheck, SlidersHorizontal, X,
 } from 'lucide-react';
 import type { LedgerEntry, WalletId } from '../../shared/types';
+import { WALLET_LABELS } from '../../shared/wallets';
 import type { LedgerFilters, LedgerProduct, WalletStatementData, WalletStatementEntry } from '../../shared/ledger-types';
 import { api, ApiError } from '../lib/api';
 import { money, number, percent } from '../lib/format';
@@ -22,7 +23,7 @@ type DraftFilters = {
   contractId: string; coin: string; from: string; to: string; search: string;
 };
 const emptyDraft: DraftFilters = { kind: 'all', status: 'all', product: 'all', contractId: 'all', coin: 'all', from: '', to: '', search: '' };
-const walletNames: Record<WalletId, string> = { deposit: 'Depósitos', earnings: 'Rendimentos', affiliate: 'Afiliados' };
+const walletNames: Record<WalletId, string> = WALLET_LABELS;
 const statuses: Record<LedgerEntry['status'], string> = { CONFIRMED: 'Confirmado', PENDING: 'Pendente', RESERVED: 'Reservado', REVERSED: 'Estornado' };
 const products: Record<LedgerProduct, string> = { cloud: 'Cloud Mining', market: 'Hashrate Market', affiliate: 'Comissões de rede', career: 'Carreira', wallet: 'Carteiras' };
 const kinds: Record<string, string> = {

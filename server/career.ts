@@ -31,9 +31,15 @@ export function monthBounds(month:string){
 export function addMonths(month:string,count:number){const b=monthBounds(month);return new Date(Date.UTC(new Date(b.start).getUTCFullYear(),new Date(b.start).getUTCMonth()+count,1)).toISOString().slice(0,7);}
 function splitFive(total:number){return Array.from({length:5},(_,index)=>Math.floor(total/5)+(index<total%5?1:0));}
 
-export async function reserveDemoCareerFunding(tx:Executor,user:Row,contract:Row,now=Date.now()){
-  if(Number(user.is_demo)!==1)reject(409,'CAREER_RULE_PENDING','O caixa de carreira real não foi aprovado.');
-  const principal=Number(contract.principal_cents);const total=applyBps(principal,500);
+/** Section 21: five percent of every eligible main purchase funds salaries, bonuses and the
+ * stability reserve across five monthly competencies. A purchase with any rescued balance
+ * does not create funding nor career points. */
+export async function reserveCareerFunding(tx:Executor,user:Row,contract:Row,now=Date.now()){
+  if(Number(contract.commission_eligible ?? 1)!==1||Number(contract.rescued_cents ?? 0)>0){
+    await audit(tx,user,'CAREER_FUNDING_NOT_ELIGIBLE',String(contract.id),{rescuedCents:Number(contract.rescued_cents ?? 0),reason:'RESCUED_PURCHASE'});
+    return {totalCents:0,salaryCents:0,bonusCents:0,reserveCents:0};
+  }
+  const principal=Number(contract.nominal_cents ?? contract.principal_cents);const total=applyBps(principal,500);
   const salary=applyBps(principal,400),bonus=applyBps(principal,75),reserve=total-salary-bonus;
   const purchaseMonth=String(contract.started_at).slice(0,7);
   for(const [bucket,amount] of Object.entries({salary,bonus,reserve})){
@@ -52,6 +58,7 @@ export async function reserveDemoCareerFunding(tx:Executor,user:Row,contract:Row
   }
   return {totalCents:total,salaryCents:salary,bonusCents:bonus,reserveCents:reserve};
 }
+export const reserveDemoCareerFunding = reserveCareerFunding;
 export async function careerBudget(tx:Executor,scope:string,month:string,bucket:'salary'|'bonus'|'reserve'){
   const funding=await tx.get('SELECT COALESCE(SUM(f.amount_cents-COALESCE(r.amount_cents,0)),0) AS amount FROM career_funding f LEFT JOIN career_funding_reversals r ON r.funding_id=f.id WHERE f.scope=? AND f.month=? AND f.bucket=?',[scope,month,bucket]);
   const paid=bucket==='reserve'?0:Number((await tx.get("SELECT COALESCE(SUM(amount_cents),0) AS amount FROM career_awards WHERE scope=? AND month=? AND kind=? AND status='PAID'",[scope,month,bucket]))?.amount??0);
@@ -61,7 +68,7 @@ async function scopeContracts(tx:Executor,user:Row):Promise<(Row&{line:string|nu
   const users=await tx.all('SELECT id,sponsor_id FROM users WHERE scope=?',[String(user.scope)]);
   const descendants=new Map<string,string|null>([[String(user.id),null]]);const queue=[{id:String(user.id),line:null as string|null,level:0}];
   while(queue.length){const parent=queue.shift()!;if(parent.level>=7)continue;for(const child of users.filter(u=>u.sponsor_id===parent.id)){const id=String(child.id);if(descendants.has(id))reject(409,'SPONSOR_CYCLE','Rede circular na apuração da carreira.');const line=parent.level===0?id:parent.line;descendants.set(id,line);queue.push({id,line,level:parent.level+1});}}
-  const all=await tx.all('SELECT c.*,x.cancelled_at FROM contracts c LEFT JOIN contract_cancellations x ON x.contract_id=c.id WHERE c.scope=?',[String(user.scope)]);
+  const all=await tx.all("SELECT c.*,x.cancelled_at FROM contracts c LEFT JOIN contract_cancellations x ON x.contract_id=c.id WHERE c.scope=? AND c.commission_eligible=1 AND COALESCE(c.rescued_cents,0)=0",[String(user.scope)]);
   return all.filter(c=>descendants.has(String(c.user_id))).map(c=>({...c,line:descendants.get(String(c.user_id))??null} as Row&{line:string|null}));
 }
 export async function measureCareer(tx:Executor,user:Row,month:string,cutoff?:number):Promise<Pick<CareerPeriod,'power'|'pulse'|'components'|'powerContracts'|'eligibleWeighted'|'completedWeighted'|'previousPower'|'retainedPower'>>{
@@ -91,9 +98,8 @@ export async function measureCareer(tx:Executor,user:Row,month:string,cutoff?:nu
   return {power,pulse:components.reduce((sum,c)=>sum+c.score,0),components,powerContracts,eligibleWeighted,completedWeighted,previousPower,retainedPower};
 }
 
-export async function closeDemoCareer(tx:Executor,actor:Row,month:string,now=Date.now()){
-  if(Number(actor.is_demo)!==1)reject(409,'CAREER_RULE_PENDING','Fechamento real aguarda aprovação de regras, funding e jurisdição.');
-  const bounds=monthBounds(month);if(bounds.end>now)reject(409,'PERIOD_OPEN','Esta competência ainda não foi encerrada no calendário UTC da simulação.');
+export async function closeCareer(tx:Executor,actor:Row,month:string,now=Date.now()){
+  const bounds=monthBounds(month);if(bounds.end>now)reject(409,'PERIOD_OPEN','Esta competência ainda não foi encerrada no calendário da operação.');
   await tx.lockUser(String(actor.id));
   const existing=await tx.get('SELECT id,snapshot FROM career_closings WHERE scope=? AND month=?',[String(actor.scope),month]);
   if(existing)return {id:String(existing.id),...JSON.parse(String(existing.snapshot)) as {users:number;salaryPaidCents:number;bonusPaidCents:number;awaitingFunding:number}};
@@ -141,8 +147,9 @@ export async function closeDemoCareer(tx:Executor,actor:Row,month:string,now=Dat
     await tx.run('INSERT INTO career_periods(id,user_id,month,snapshot,formula_version,created_at) VALUES(?,?,?,?,?,?)',[uid('career'),String(user.id),month,JSON.stringify(period),CAREER_VERSION,iso(now)]);
   }
   const id=uid('closing');await tx.run('INSERT INTO career_closings(id,scope,month,actor_id,snapshot,formula_version,created_at) VALUES(?,?,?,?,?,?,?)',[id,String(actor.scope),month,String(actor.id),JSON.stringify(summary),CAREER_VERSION,iso(now)]);
-  await audit(tx,actor,'DEMO_CAREER_CLOSED',id,{month,...summary,formulaVersion:CAREER_VERSION,isDemo:true});return {id,...summary};
+  await audit(tx,actor,'CAREER_CLOSED',id,{month,...summary,formulaVersion:CAREER_VERSION,isDemo:Number(actor.is_demo)===1});return {id,...summary};
 }
+export const closeDemoCareer = closeCareer;
 
 export async function careerDTO(tx:Executor,user:Row|null,now=Date.now()):Promise<CareerData>{
   const month=iso(now).slice(0,7);const bounds=monthBounds(month);

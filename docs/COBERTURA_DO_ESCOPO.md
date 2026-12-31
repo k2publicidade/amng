@@ -1,5 +1,12 @@
 # AMNG · cobertura do escopo e pendências
 
+> **Nota de precedência (29/12/2026):** esta auditoria de 28/09/2026 foi escrita antes da revisão
+> consolidada. Onde houver conflito, vale `docs/ESCOPO_2026-12-29.md`, que registra o que foi
+> implementado a partir de `AMNG_Escopo_Final_Consolidado_TI_29-12-2026.pdf` e da proposta
+> `AMNG_Carreira_Pulso_Potencia_Salarios_Bonus.pdf`. O texto abaixo permanece como histórico de
+> auditoria — inclusive dos itens já resolvidos (carteiras, teto, Profit Sharing, Market, comissões
+> e parametrização).
+
 Auditoria estática de 28/09/2026 contra `AMNG_PLANO_MESTRE_DO_SISTEMA.md` e código atual. Os PDFs são fontes do domínio; o pedido direto autoriza a implementação. Taxas/limites documentados e propostas não são aprovações para movimentação real. A 2PP ficou para a etapa final por decisão do proprietário.
 
 ## Legenda

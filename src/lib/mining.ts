@@ -7,6 +7,7 @@ export const minerLabel = (status: Miner['status']) => ({
   PAUSED: 'Ciclo pausado',
   EXPIRED: 'Contrato encerrado',
   CANCELLED: 'Cancelada',
+  COMPLETED: 'Encerrado pelo teto',
 }[status]);
 /** Uppercase badge text shared by the fleet cards, the dashboard and the statement. */
 export const minerStatusLabel = (status: Miner['status']) => ({
@@ -15,6 +16,7 @@ export const minerStatusLabel = (status: Miner['status']) => ({
   PAUSED: 'PAUSADA',
   EXPIRED: 'ENCERRADA',
   CANCELLED: 'CANCELADA',
+  COMPLETED: 'NO TETO',
 }[status]);
 /**
  * A paused cycle freezes its clock: progress and remaining time are read at the pause

@@ -16,7 +16,9 @@ import { audit, DomainError, idempotent, iso, reject, uid } from './domain.ts';
 import { constantEqual, encryptSecret, hashPassword, newMfa, sha256, token, verifyMfa, verifyPassword } from './security.ts';
 import { createDemo } from './fixtures.ts';
 import { adminOverview, bootstrap, minerStatement } from './queries.ts';
-import { activate, closeMarket, convert, deposit, openMarket, pauseCycle, processDemo, purchase, reconcilePayment, resumeCycle, withdrawal } from './finance.ts';
+import { activate, closeMarket, deposit, openMarket, pauseCycle, processDue, purchase, reconcilePayment, resumeCycle, setActivationMode, withdrawal } from './finance.ts';
+import { businessParameters, PARAMETER_KEYS, updateParameters } from './params.ts';
+import { adjustBalance } from './adjustments.ts';
 import { BinanceQuotes } from './quotes.ts';
 import { DatabaseRateLimitStore } from './rate-limit-store.ts';
 import { TwoPPProvider } from './providers/two-pp.ts';
@@ -154,10 +156,10 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
   async function replyBootstrap(req:Request,res:Response,userOverride?:Row|null){
     let user=userOverride===undefined?(req as AuthRequest).amngUser??null:userOverride;
     if(user)user=await db.get('SELECT * FROM users WHERE id=?',[String(user.id)])??null;
-    if(user&&Number(user.is_demo)===1)await db.transaction(tx=>processDemo(tx,user!));
+    if(user)await db.transaction(tx=>processDue(tx,user!));
     const data=await bootstrap(db,user,String(currentSession(req).csrf_token));
     data.demoEnabled=config.demoEnabled;
-    if(data.mode==='account')data.rules=data.rules.map(rule=>['deposits','withdrawals'].includes(rule.id)?{
+    if(data.mode==='account')data.rules=data.rules.map(rule=>rule.id==='deposits'?{
       ...rule,enabled:payments.readiness().ready,status:payments.readiness().ready?'CONFIRMED':'PENDING',description:payments.readiness().reason}:rule);
     const quoteData=quotes.snapshot();
     data.dashboard={...data.dashboard,...quoteData} as BootstrapData['dashboard'];
@@ -193,18 +195,23 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
     if(!config.demoEnabled)reject(404,'DEMO_DISABLED','A demonstração está indisponível neste ambiente.');
     const existing=(req as AuthRequest).amngUser;
     const user=existing&&Number(existing.is_demo)===1?existing:await db.transaction(tx=>createDemo(tx));
+    // A private scope created by an earlier version keeps its own catalog current.
+    if(existing&&Number(existing.is_demo)===1)await db.transaction(tx=>seedCatalog(tx,String(user.id)));
     await establish(req,res,user);await replyBootstrap(req,res,user);
   }));
   app.post('/api/auth/register',route(async(req,res)=>{
-    const input=body(z.object({name:z.string().trim().min(2).max(80),email:z.email().max(180),password:passwordSchema,referralCode:z.string().trim().max(80).optional(),termsAccepted:z.literal(true)}).strict(),req);
-    const email=input.email.toLowerCase().trim();const hashed=await hashPassword(input.password);const id=uid('member');
+    const input=body(z.object({name:z.string().trim().min(2).max(80),email:z.email().max(180),phone:z.string().trim().min(8).max(24),password:passwordSchema,referralCode:z.string().trim().max(80).optional(),termsAccepted:z.literal(true)}).strict(),req);
+    const email=input.email.toLowerCase().trim();
+    const phone=input.phone.replace(/\D/g,'');
+    if(phone.length<10||phone.length>13)reject(422,'VALIDATION_ERROR','Informe um telefone válido com DDD.');
+    const hashed=await hashPassword(input.password);const id=uid('member');
     const user=await db.transaction(async tx=>{
-      if(await tx.get('SELECT id FROM users WHERE email=?',[email]))reject(409,'REGISTRATION_UNAVAILABLE','Não foi possível cadastrar com os dados informados.');
+      if(await tx.get('SELECT id FROM users WHERE email=? OR (phone IS NOT NULL AND phone=?)',[email,phone]))reject(409,'REGISTRATION_UNAVAILABLE','Não foi possível cadastrar com os dados informados.');
       let sponsor:Row|undefined;
       if(input.referralCode){sponsor=await tx.get('SELECT id FROM users WHERE referral_code=? AND is_demo=0 AND blocked=0',[input.referralCode]);if(!sponsor)reject(422,'REFERRAL_INVALID','Código de indicação não disponível para uma conta real.');}
-      await tx.run('INSERT INTO users(id,scope,name,email,password_hash,role,is_demo,referral_code,sponsor_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
-        [id,'real',input.name,email,hashed,'MEMBER',0,`AMNG-${id.slice(-8).toUpperCase()}`,sponsor?String(sponsor.id):null,iso()]);
-      const created=await tx.get('SELECT * FROM users WHERE id=?',[id]);await audit(tx,created!,'ACCOUNT_REGISTERED',id,{termsAccepted:true,termsVersion:'PLATFORM-PREVIEW-v1'});return created!;
+      await tx.run('INSERT INTO users(id,scope,name,email,phone,password_hash,role,is_demo,referral_code,sponsor_id,sponsor_origin,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        [id,'real',input.name,email,phone,hashed,'MEMBER',0,`AMNG-${id.slice(-8).toUpperCase()}`,sponsor?String(sponsor.id):null,sponsor?'REFERRAL':'COMPANY',iso()]);
+      const created=await tx.get('SELECT * FROM users WHERE id=?',[id]);await audit(tx,created!,'ACCOUNT_REGISTERED',id,{termsAccepted:true,termsVersion:'AMNG-2026-12-29',sponsorOrigin:sponsor?'REFERRAL':'COMPANY',sponsorId:sponsor?String(sponsor.id):null});return created!;
     });
     await establish(req,res,user);res.status(201);await replyBootstrap(req,res,user);
   }));
@@ -280,7 +287,17 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
     await db.transaction(async tx=>{await tx.lockUser(String(user.id));const fresh=await tx.get('SELECT * FROM users WHERE id=?',[String(user.id)]);if(!await verifyMfa(tx,fresh!,input.totp,config.sessionSecret))reject(403,'MFA_INVALID','Código inválido ou já utilizado.');await tx.run('UPDATE users SET mfa_secret=NULL,mfa_pending_secret=NULL,last_totp_step=NULL WHERE id=?',[String(user.id)]);await tx.run('DELETE FROM sessions WHERE user_id=? AND token_hash<>?',[String(user.id),String(currentSession(req).token_hash)]);await audit(tx,user,'MFA_DISABLED',String(user.id),{});});await replyBootstrap(req,res);
   }));
 
-  app.post('/api/orders',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({planId:z.string().min(1).max(40),couponCode:z.string().trim().max(40).optional(),idempotencyKey:keySchema}).strict(),req);await db.transaction(tx=>purchase(tx,user,input));res.status(201);await replyBootstrap(req,res);}));
+  app.post('/api/orders',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({planId:z.string().min(1).max(40),couponCode:z.string().trim().max(40).optional(),composition:z.object({rescuedCents:z.number().int().min(0).max(100_000_000)}).strict().optional(),idempotencyKey:keySchema}).strict(),req);await db.transaction(tx=>purchase(tx,user,input));res.status(201);await replyBootstrap(req,res);}));
+  app.post('/api/miners/:id/mode',route(async(req,res)=>{
+    const user=currentUser(req);
+    const input=body(z.object({mode:z.enum(['MANUAL','AUTO']),idempotencyKey:keySchema}).strict(),req);
+    const contractId=String(req.params.id);
+    await db.transaction(tx=>idempotent(tx,user,'cycle-mode',input.idempotencyKey,{contractId,mode:input.mode},async()=>{
+      const result=await setActivationMode(tx,user,contractId,input.mode);
+      return result.cycleId ?? contractId;
+    }));
+    await replyBootstrap(req,res);
+  }));
   app.post('/api/miners/:id/activate',route(async(req,res)=>{
     const user=currentUser(req);
     const input=body(z.object({idempotencyKey:keySchema}).strict(),req);
@@ -326,8 +343,8 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
       pixKey:z.string().trim().max(180).optional(),pixKeyType:z.enum(['cpf','cnpj','email','phone','evp']).optional()}).strict(),req);
     res.setHeader('Cache-Control','no-store');res.status(201).json(await payments.create(user,input));
   }));
-  app.post('/api/wallets/withdrawals',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({wallet:z.enum(['deposit','earnings','affiliate']),amountCents:amountSchema,idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>withdrawal(tx,user,{...input,idempotencyKey:commandKey(req,input.idempotencyKey)}));res.status(201);await replyBootstrap(req,res);}));
-  app.post('/api/wallets/conversions',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({from:z.enum(['earnings','affiliate']),amountCents:amountSchema,idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>convert(tx,user,{...input,idempotencyKey:commandKey(req,input.idempotencyKey)}));await replyBootstrap(req,res);}));
+  app.post('/api/wallets/withdrawals',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({wallet:z.enum(['deposit','rescued','earnings','affiliate']),amountCents:amountSchema,idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>withdrawal(tx,user,{...input,idempotencyKey:commandKey(req,input.idempotencyKey)}));res.status(201);await replyBootstrap(req,res);}));
+  app.post('/api/wallets/conversions',route(async(req,_res)=>{currentUser(req);reject(409,'CONVERSION_UNAVAILABLE','Não há transferência entre carteiras. Carteiras de rendimentos e bonificação são destinadas a saque.');}));
   app.post('/api/market/positions',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({amountCents:amountSchema,idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>openMarket(tx,user,{...input,idempotencyKey:commandKey(req,input.idempotencyKey)}));res.status(201);await replyBootstrap(req,res);}));
   app.post('/api/market/positions/:id/withdraw',route(async(req,res)=>{const user=currentUser(req);const input=body(z.object({idempotencyKey:keySchema.optional()}).strict(),req);await db.transaction(tx=>closeMarket(tx,user,String(req.params.id),commandKey(req,input.idempotencyKey)));await replyBootstrap(req,res);}));
   app.post('/api/cycles/orders',route(async(req,_res)=>{currentUser(req);reject(409,'CYCLE_RULE_PENDING','A taxa dos planos de ciclo ainda não foi definida. Contratação desativada.');}));
@@ -336,16 +353,26 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
   app.get('/api/admin/overview',route(async(req,res)=>{const user=administrativeUser(req);const data=await adminOverview(db,user);data.integrations=data.integrations.map(i=>i.id==='payments'?{...i,name:'2PP',description:payments.readiness().reason}:i.id==='quotes'?{...i,name:'Binance · Spot USDT',status:quotes.snapshot().quoteStatus==='CONNECTED'?'CONNECTED':'ERROR',updatedAt:quotes.snapshot().quoteUpdatedAt}:i);res.setHeader('Cache-Control','no-store');res.json(data);}));
   app.patch('/api/admin/rules/:id',route(async(req,res)=>{
     const input=body(z.object({enabled:z.boolean().optional(),status:z.enum(['CONFIRMED','PENDING','NOT_APPLICABLE']).optional(),description:z.string().trim().min(10).max(2000).optional(),totp:totpSchema}).strict(),req);
-    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);const previous=await tx.get('SELECT * FROM product_rules WHERE scope=? AND id=?',[String(user.scope),String(req.params.id)]);if(!previous)reject(404,'RULE_NOT_FOUND','Regra não encontrada.');if(input.enabled&&Number(user.is_demo)!==1)reject(409,'POLICY_APPROVAL_REQUIRED','A liberação financeira requer políticas completas, provedor homologado e aprovação em duas etapas.');const enabled=input.enabled??Number(previous.enabled)===1;const status=input.status??String(previous.status);if(enabled&&status!=='CONFIRMED')reject(409,'RULE_NOT_CONFIRMED','Confirme a regra antes de ativar o interruptor.');await tx.run('UPDATE product_rules SET enabled=?,status=?,description=?,version=version+1 WHERE scope=? AND id=?',[enabled?1:0,status,input.description??String(previous.description),String(user.scope),String(req.params.id)]);await audit(tx,user,'RULE_VERSION_CREATED',String(req.params.id),{previous:{enabled:Number(previous.enabled)===1,status:previous.status,version:previous.version},next:{enabled,status,description:input.description??String(previous.description)},isDemo:Number(user.is_demo)===1});});res.json(await adminOverview(db,administrativeUser(req)));
+    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);const previous=await tx.get('SELECT * FROM product_rules WHERE scope=? AND id=?',[String(user.scope),String(req.params.id)]);if(!previous)reject(404,'RULE_NOT_FOUND','Regra não encontrada.');const enabled=input.enabled??Number(previous.enabled)===1;const status=input.status??String(previous.status);if(enabled&&status!=='CONFIRMED')reject(409,'RULE_NOT_CONFIRMED','Confirme a regra antes de ativar o interruptor.');await tx.run('UPDATE product_rules SET enabled=?,status=?,description=?,version=version+1 WHERE scope=? AND id=?',[enabled?1:0,status,input.description??String(previous.description),String(user.scope),String(req.params.id)]);await audit(tx,user,'RULE_VERSION_CREATED',String(req.params.id),{previous:{enabled:Number(previous.enabled)===1,status:previous.status,version:previous.version},next:{enabled,status,description:input.description??String(previous.description)},isDemo:Number(user.is_demo)===1});});res.json(await adminOverview(db,administrativeUser(req)));
+  }));
+  app.patch('/api/admin/parameters',route(async(req,res)=>{
+    const shape=Object.fromEntries(PARAMETER_KEYS.map(key=>[key,z.number().int().min(0).max(1_000_000_000).optional()]));
+    const input=body(z.object({...shape,reason:z.string().trim().min(8).max(500),totp:totpSchema}).strict(),req);
+    const {reason,totp,...values}=input;
+    await db.transaction(async tx=>{const user=await sensitive(tx,req,totp);await updateParameters(tx,user,values as Record<string,number>,reason);});
+    res.json(await adminOverview(db,administrativeUser(req)));
   }));
   app.patch('/api/admin/plans/:id',route(async(req,res)=>{
     const input=body(z.object({name:z.string().trim().min(3).max(80).optional(),priceCents:amountSchema.optional(),durationDays:z.number().int().min(1).max(3650).optional(),rateBps:z.number().int().min(0).max(10000).optional(),powerWeight:z.number().int().min(1).max(10000).optional(),status:z.enum(['DOCUMENTED','APPROVED','PAUSED']).optional(),totp:totpSchema}).strict(),req);
-    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);const previous=await tx.get('SELECT * FROM plans WHERE scope=? AND id=?',[String(user.scope),String(req.params.id)]);if(!previous)reject(404,'PLAN_NOT_FOUND','Plano não encontrado.');if(!Number(user.is_demo)&&(input.status==='APPROVED'||input.rateBps!==undefined||input.priceCents!==undefined||input.durationDays!==undefined||input.powerWeight!==undefined))reject(409,'POLICY_APPROVAL_REQUIRED','Mudanças monetárias reais exigem aprovação e versão de política homologada.');await tx.run('UPDATE plans SET name=?,price_cents=?,duration_days=?,rate_bps=?,power_weight=?,status=?,version=version+1 WHERE scope=? AND id=?',[input.name??String(previous.name),input.priceCents??Number(previous.price_cents),input.durationDays??Number(previous.duration_days),input.rateBps??Number(previous.rate_bps),input.powerWeight??Number(previous.power_weight),input.status??String(previous.status),String(user.scope),String(req.params.id)]);await audit(tx,user,'PLAN_VERSION_CREATED',String(req.params.id),{previous:{priceCents:previous.price_cents,rateBps:previous.rate_bps,powerWeight:previous.power_weight,version:previous.version},next:{...input,totp:undefined},existingContractsUnchanged:true,isDemo:Number(user.is_demo)===1});});res.json(await adminOverview(db,administrativeUser(req)));
+    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);const previous=await tx.get('SELECT * FROM plans WHERE scope=? AND id=?',[String(user.scope),String(req.params.id)]);if(!previous)reject(404,'PLAN_NOT_FOUND','Plano não encontrado.');await tx.run('UPDATE plans SET name=?,price_cents=?,duration_days=?,rate_bps=?,power_weight=?,status=?,version=version+1 WHERE scope=? AND id=?',[input.name??String(previous.name),input.priceCents??Number(previous.price_cents),input.durationDays??Number(previous.duration_days),input.rateBps??Number(previous.rate_bps),input.powerWeight??Number(previous.power_weight),input.status??String(previous.status),String(user.scope),String(req.params.id)]);await audit(tx,user,'PLAN_VERSION_CREATED',String(req.params.id),{previous:{name:previous.name,priceCents:previous.price_cents,rateBps:previous.rate_bps,powerWeight:previous.power_weight,durationDays:previous.duration_days,status:previous.status,version:previous.version},next:{...input,totp:undefined},existingContractsUnchanged:true,isDemo:Number(user.is_demo)===1});});res.json(await adminOverview(db,administrativeUser(req)));
   }));
   app.post('/api/admin/coupons',route(async(req,res)=>{
-    const input=body(z.object({code:z.string().trim().min(3).max(32).regex(/^[A-Za-z0-9_-]+$/),discountBps:z.number().int().min(1).max(9999),maxUses:z.number().int().min(1).max(100000),expiresAt:z.iso.datetime(),totp:totpSchema}).strict(),req);
+    const input=body(z.object({code:z.string().trim().min(3).max(32).regex(/^[A-Za-z0-9_-]+$/),discountType:z.enum(['PERCENT','FIXED']).optional(),discountBps:z.number().int().min(0).max(9999).optional(),discountCents:z.number().int().min(0).max(100_000_000).optional(),products:z.array(z.string().max(40)).max(20).optional(),startsAt:z.iso.datetime().optional(),maxUses:z.number().int().min(1).max(100000),expiresAt:z.iso.datetime(),totp:totpSchema}).strict(),req);
     if(new Date(input.expiresAt).getTime()<=Date.now())reject(422,'COUPON_EXPIRED','Defina uma data de expiração futura.');
-    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);if(!Number(user.is_demo))reject(409,'POLICY_APPROVAL_REQUIRED','Campanhas monetárias reais aguardam política aprovada.');const id=uid('coupon');await tx.run('INSERT INTO coupons(id,scope,code,discount_bps,max_uses,expires_at) VALUES(?,?,?,?,?,?)',[id,String(user.scope),input.code.toUpperCase(),input.discountBps,input.maxUses,input.expiresAt]);await audit(tx,user,'COUPON_CREATED',id,{code:input.code.toUpperCase(),discountBps:input.discountBps,maxUses:input.maxUses,isDemo:true});});res.status(201).json(await adminOverview(db,administrativeUser(req)));
+    const discountType=input.discountType??'PERCENT';
+    if(discountType==='PERCENT'&&(!input.discountBps||input.discountBps<1))reject(422,'VALIDATION_ERROR','Informe o desconto percentual entre 1 e 99,99%.');
+    if(discountType==='FIXED'&&(!input.discountCents||input.discountCents<1))reject(422,'VALIDATION_ERROR','Informe o desconto fixo em centavos.');
+    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);const id=uid('coupon');await tx.run('INSERT INTO coupons(id,scope,code,discount_bps,discount_cents,discount_type,max_uses,expires_at,starts_at,products) VALUES(?,?,?,?,?,?,?,?,?,?)',[id,String(user.scope),input.code.toUpperCase(),input.discountBps??0,input.discountCents??0,discountType,input.maxUses,input.expiresAt,input.startsAt??null,input.products?.length?JSON.stringify(input.products):null]);await audit(tx,user,'COUPON_CREATED',id,{code:input.code.toUpperCase(),discountType,discountBps:input.discountBps??0,discountCents:input.discountCents??0,products:input.products??null,maxUses:input.maxUses,startsAt:input.startsAt??null,expiresAt:input.expiresAt,isDemo:Number(user.is_demo)===1});});res.status(201).json(await adminOverview(db,administrativeUser(req)));
   }));
   app.patch('/api/admin/tickets/:id',route(async(req,res)=>{
     const input=body(z.object({status:z.enum(['OPEN','ANSWERED','CLOSED']),reply:z.string().trim().max(5000).optional(),totp:totpSchema}).strict(),req);
@@ -356,10 +383,15 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
     const input=body(z.object({name:z.string().trim().min(2).max(80).optional(),blocked:z.boolean().optional(),role:z.enum(['MEMBER','ADMIN']).optional(),totp:totpSchema}).strict(),req);
     await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);const target=await tx.get('SELECT * FROM users WHERE id=? AND scope=?',[String(req.params.id),String(user.scope)]);if(!target)reject(404,'USER_NOT_FOUND','Participante não encontrado.');if(target.id===user.id&&(input.blocked===true||input.role&&input.role!=='ADMIN'))reject(409,'SELF_LOCKOUT','Esta ação removeria seu próprio acesso administrativo.');if(input.role&&input.role!==target.role&&Number(user.is_demo)!==1)reject(409,'ROLE_APPROVAL_REQUIRED','Promoção de administradores reais requer configuração de acesso pelo operador responsável.');await tx.run('UPDATE users SET name=?,blocked=?,role=? WHERE id=?',[input.name??String(target.name),input.blocked===undefined?Number(target.blocked):input.blocked?1:0,input.role??String(target.role),String(target.id)]);if(input.blocked===true&&Number(target.blocked)!==1||input.role!==undefined&&input.role!==target.role)await tx.run('DELETE FROM sessions WHERE user_id=?',[String(target.id)]);await audit(tx,user,'USER_UPDATED',String(target.id),{previous:{role:target.role,blocked:target.blocked},next:{...input,totp:undefined},sponsorUnchanged:true});});res.json(await adminOverview(db,administrativeUser(req)));
   }));
+  app.post('/api/admin/users/:id/adjustments',route(async(req,res)=>{
+    const input=body(z.object({wallet:z.enum(['deposit','rescued','earnings','affiliate']),direction:z.enum(['CREDIT','DEBIT']),amountCents:amountSchema,reason:z.string().trim().min(8).max(300),evidence:z.string().trim().max(300).optional(),totp:totpSchema}).strict(),req);
+    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);await adjustBalance(tx,user,{userId:String(req.params.id),wallet:input.wallet,direction:input.direction,amountCents:input.amountCents,reason:input.reason,evidence:input.evidence});});
+    res.status(201).json(await adminOverview(db,administrativeUser(req)));
+  }));
   app.post('/api/admin/profit-sharing',route(async(req,res)=>{
-    const input=body(z.object({date:z.iso.date(),rateBps:z.number().int().min(90).max(110),idempotencyKey:keySchema.optional(),totp:totpSchema}).strict(),req);
+    const input=body(z.object({date:z.iso.date(),rateBps:z.number().int().min(1).max(1000),idempotencyKey:keySchema.optional(),totp:totpSchema}).strict(),req);
     if(input.date<iso().slice(0,10))reject(409,'HISTORICAL_RATE_IMMUTABLE','A taxa de períodos anteriores não pode ser reescrita.');
-    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);if(!Number(user.is_demo))reject(409,'POLICY_APPROVAL_REQUIRED','Base e funding de Profit Sharing não aprovados para operação real.');await idempotent(tx,user,'profit-sharing-rate',commandKey(req,input.idempotencyKey),{date:input.date,rateBps:input.rateBps},async()=>{const id=uid('sharing_rate');await tx.run('INSERT INTO profit_sharing_rates(id,scope,date,rate_bps,actor_id,source,created_at) VALUES(?,?,?,?,?,?,?)',[id,String(user.scope),input.date,input.rateBps,String(user.id),'DEMO_SANDBOX',iso()]);await audit(tx,user,'DEMO_PROFIT_SHARING_RATE',id,{date:input.date,rateBps:input.rateBps,historicalLedgerUnchanged:true,isDemo:true});return id;});});res.status(201).json(await adminOverview(db,administrativeUser(req)));
+    await db.transaction(async tx=>{const user=await sensitive(tx,req,input.totp);const params=await businessParameters(tx,String(user.scope));if(input.rateBps<params.profitSharingMinBps||input.rateBps>params.profitSharingMaxBps)reject(422,'RATE_OUT_OF_RANGE',`A taxa de Profit Sharing deve ficar entre ${params.profitSharingMinBps/100}% e ${params.profitSharingMaxBps/100}%.`);await idempotent(tx,user,'profit-sharing-rate',commandKey(req,input.idempotencyKey),{date:input.date,rateBps:input.rateBps},async()=>{const id=uid('sharing_rate');await tx.run('INSERT INTO profit_sharing_rates(id,scope,date,rate_bps,actor_id,source,created_at) VALUES(?,?,?,?,?,?,?)',[id,String(user.scope),input.date,input.rateBps,String(user.id),'ADMIN_SCHEDULE',iso()]);await audit(tx,user,'PROFIT_SHARING_RATE_SCHEDULED',id,{date:input.date,rateBps:input.rateBps,historicalLedgerUnchanged:true,isDemo:Number(user.is_demo)===1});return id;});});res.status(201).json(await adminOverview(db,administrativeUser(req)));
   }));
   app.patch('/api/admin/payments/:id',route(async(req,res)=>{
     const input=body(z.object({status:z.enum(['PROCESSING','REVIEW_REQUIRED','PAID','REJECTED']),reference:z.string().trim().min(3).max(160).optional(),totp:totpSchema}).strict(),req);
@@ -367,7 +399,7 @@ export async function createApplication(config:Config,options:AppOptions={}):Pro
   }));
   app.post('/api/admin/process',route(async(req,res)=>{
     const input=body(z.object({totp:totpSchema}).strict(),req);
-    const result=await db.transaction(async tx=>{const result={miningCycles:0,profitSharingDays:0,marketDays:0,payments:0};const user=await sensitive(tx,req,input.totp);if(!Number(user.is_demo))reject(409,'PROCESSING_DISABLED','Processamento financeiro real aguarda políticas e integrações homologadas.');for(const member of await tx.all('SELECT * FROM users WHERE scope=? AND blocked=0',[String(user.scope)])){const summary=await processDemo(tx,member);for(const key of Object.keys(result) as (keyof typeof result)[])result[key]+=summary[key];}await audit(tx,user,'DEMO_PERIODS_PROCESSED',String(user.scope),{...result,isDemo:true});return result;});res.json({result,admin:await adminOverview(db,administrativeUser(req))});
+    const result=await db.transaction(async tx=>{const result={miningCycles:0,profitSharingDays:0,marketDays:0,payments:0};const user=await sensitive(tx,req,input.totp);for(const member of await tx.all('SELECT * FROM users WHERE scope=? AND blocked=0',[String(user.scope)])){const summary=await processDue(tx,member);for(const key of Object.keys(result) as (keyof typeof result)[])result[key]+=summary[key];}await audit(tx,user,'PERIODS_PROCESSED',String(user.scope),{...result,isDemo:Number(user.is_demo)===1});return result;});res.json({result,admin:await adminOverview(db,administrativeUser(req))});
   }));
   app.get('/api/admin/career/preview',route(async(req,res)=>{
     const actor=administrativeUser(req);

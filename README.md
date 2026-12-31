@@ -23,6 +23,7 @@ Os dados persistem em `data/amng.sqlite`. Para uma conta real, use **Criar conta
 | `npm run dev` | API em 3001 e interface em 5173 |
 | `npm run check` | Checagem de tipos de todo o projeto |
 | `npm test` | Testes de domínio financeiro, ciclos e fluxos HTTP em banco isolado |
+| `npm run smoke` | Verificação ponta a ponta das regras do escopo consolidado sobre o servidor real |
 | `npm run test:postgres` | Mesma suíte em PostgreSQL temporário, mais ensaio de backup/restauração e gates de produção |
 | `npm run build` | Compila a interface em `dist/` e a API em `build/server/` |
 | `npm run build:server` | Compila apenas a API e seus tipos compartilhados |
@@ -41,6 +42,15 @@ As dependências estão fixadas em `package.json` e `package-lock.json`. Fontes 
 - Partida com acendimento progressivo, luz dos ventiladores e cor própria por modelo; estado ligado persistido a partir do ciclo confirmado pelo servidor.
 - Pausa do ciclo desliga a máquina e congela o tempo restante; ao religar, a partida é exibida novamente e o ciclo retoma com o tempo que restava.
 - Dashboard, frota, catálogo, ativação de ciclos de 24h e rendimentos confirmados.
+- Acionamento automático com retenção de 20% apenas da mineração, teto individual de 500% do valor
+  nominal e Profit Sharing por ciclo acionado (0,90%–1,10% programáveis no painel).
+- Quatro carteiras por finalidade: compras, saldo resgatado, rendimentos e bonificação.
+- Hashrate Market com 0,40% por ciclo, teto de 200%, resgate antecipado com taxa de 5% e devolução do
+  capital para o saldo resgatado.
+- Rede de sete níveis com 21% na primeira compra elegível e 11% nas seguintes, com bloqueio total de
+  bonificação quando a compra usa qualquer valor resgatado.
+- Painel administrativo com parâmetros comerciais, calendário de Profit Sharing, ajustes de saldo
+  auditados e conciliação de saques.
 - Mobile com preto azulado, acentos azul/verde, medidores circulares e navegação inferior.
 - Carteiras por finalidade, saldo livre/reservado, revisão das operações e extrato com referências.
 - Rede até sete níveis, Pulso/Potência, consulta das regras e acompanhamento de carreira.

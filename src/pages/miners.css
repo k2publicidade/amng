@@ -7,7 +7,7 @@
 .miners-cyber-page {
   position: relative;
   width: 100%;
-  color: #e2edf8;
+  color: #ffffff;
   padding-bottom: 48px;
 }
 
@@ -19,10 +19,10 @@
   pointer-events: none;
   z-index: -1;
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(14, 116, 204, 0.12), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 90% 80%, rgba(0, 229, 255, 0.05), transparent 60%),
-    linear-gradient(rgba(26, 46, 68, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(26, 46, 68, 0.07) 1px, transparent 1px);
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(120,120,122, 0.12), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 90% 80%, rgba(188,188,188, 0.05), transparent 60%),
+    linear-gradient(rgba(43,43,46, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(43,43,46, 0.07) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
   background-position: center top, right bottom, center center, center center;
 }
@@ -62,15 +62,15 @@
   align-items: center;
   gap: 7px;
   padding: 4px 10px;
-  background: rgba(0, 229, 255, 0.08);
-  border: 1px solid rgba(0, 229, 255, 0.25);
+  background: rgba(188,188,188, 0.08);
+  border: 1px solid rgba(188,188,188, 0.25);
   border-radius: 20px;
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 1px;
-  color: #00e5ff;
+  color: #c4c4c6;
   text-transform: uppercase;
-  box-shadow: 0 0 16px rgba(0, 229, 255, 0.15);
+  box-shadow: 0 0 16px rgba(188,188,188, 0.15);
 }
 
 .fleet-hud-header-actions {
@@ -89,19 +89,19 @@
   font-weight: 600;
   letter-spacing: 0.4px;
   color: #ffffff;
-  background: linear-gradient(135deg, #0972d3 0%, #0056b3 100%);
-  border: 1px solid rgba(0, 229, 255, 0.4);
+  background: linear-gradient(135deg, #234cf2 0%, #234cf2 100%);
+  border: 1px solid rgba(188,188,188, 0.4);
   border-radius: 24px;
-  box-shadow: 0 4px 20px rgba(0, 114, 211, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 20px rgba(120,120,122, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   text-decoration: none;
 }
 
 .cyber-cta-btn:hover {
   transform: translateY(-2px);
-  background: linear-gradient(135deg, #0c82ee 0%, #0069d9 100%);
-  border-color: #00e5ff;
-  box-shadow: 0 6px 26px rgba(0, 229, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: linear-gradient(135deg, #234cf2 0%, #234cf2 100%);
+  border-color: #bcbcbc;
+  box-shadow: 0 6px 26px rgba(188,188,188, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
   color: #ffffff;
 }
 
@@ -110,12 +110,12 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 14px;
-  background: rgba(6, 16, 28, 0.7);
+  background: rgba(9,9,10, 0.7);
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(38, 70, 98, 0.5);
+  border: 1px solid rgba(64,64,68, 0.5);
   border-radius: 14px;
   padding: 14px 20px;
-  box-shadow: 0 8px 32px rgba(2, 6, 12, 0.4);
+  box-shadow: 0 8px 32px rgba(9,9,10, 0.4);
 }
 
 .telemetry-cell {
@@ -132,7 +132,7 @@
   top: 15%;
   bottom: 15%;
   width: 1px;
-  background: linear-gradient(to bottom, transparent, rgba(56, 100, 138, 0.4), transparent);
+  background: linear-gradient(to bottom, transparent, rgba(120,120,122, 0.4), transparent);
 }
 
 .telemetry-label {
@@ -142,7 +142,7 @@
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 0.8px;
-  color: #799cb8;
+  color: #adadaf;
   text-transform: uppercase;
 }
 
@@ -150,7 +150,7 @@
   font-family: var(--font);
   font-size: 19px;
   font-weight: 700;
-  color: #f0f7fd;
+  color: #ffffff;
   letter-spacing: -0.4px;
   display: flex;
   align-items: baseline;
@@ -161,21 +161,21 @@
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 400;
-  color: #6d90ab;
+  color: #adadaf;
 }
 
 .telemetry-indicator-pulse {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 8px #10b981;
+  background: #78787a;
+  box-shadow: 0 0 8px #78787a;
   animation: cyberRadarPulse 2s ease-in-out infinite;
 }
 
 @keyframes cyberRadarPulse {
   0%, 100% { transform: scale(1); opacity: 0.8; }
-  50% { transform: scale(1.4); opacity: 1; box-shadow: 0 0 14px #00f5a0; }
+  50% { transform: scale(1.4); opacity: 1; box-shadow: 0 0 14px #bcbcbc; }
 }
 
 /* --------------------------------------------------------------------------
@@ -204,8 +204,8 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 4px;
-  background: rgba(5, 13, 22, 0.85);
-  border: 1px solid rgba(28, 54, 76, 0.8);
+  background: rgba(9,9,10, 0.85);
+  border: 1px solid rgba(43,43,46, 0.8);
   border-radius: 10px;
   box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
 }
@@ -222,7 +222,7 @@
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.6px;
-  color: #7d9cb3;
+  color: #adadaf;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -232,14 +232,14 @@
 }
 
 .cyber-filter-tab:hover {
-  color: #dceaf5;
-  background: rgba(22, 45, 68, 0.3);
+  color: #ffffff;
+  background: rgba(43,43,46, 0.3);
 }
 
 .cyber-filter-tab.active {
   color: #ffffff;
-  background: linear-gradient(135deg, rgba(16, 42, 66, 0.9) 0%, rgba(9, 25, 42, 0.95) 100%);
-  border-color: rgba(56, 189, 248, 0.35);
+  background: linear-gradient(135deg, rgba(43,43,46, 0.9) 0%, rgba(17,17,18, 0.95) 100%);
+  border-color: rgba(188,188,188, 0.35);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
@@ -247,8 +247,8 @@
   font-family: var(--mono);
   font-size: 9px;
   padding: 2px 6px;
-  background: rgba(0, 229, 255, 0.1);
-  color: #00e5ff;
+  background: rgba(188,188,188, 0.1);
+  color: #c4c4c6;
   border-radius: 4px;
 }
 
@@ -263,29 +263,29 @@
 /* 3D Cyber Card */
 .cyber-miner-card {
   position: relative;
-  background: radial-gradient(ellipse at 50% 10%, rgba(15, 33, 52, 0.8) 0%, rgba(7, 16, 26, 0.92) 80%);
-  border: 1px solid rgba(34, 62, 88, 0.6);
+  background: radial-gradient(ellipse at 50% 10%, rgba(25,25,27, 0.8) 0%, rgba(9,9,10, 0.92) 80%);
+  border: 1px solid rgba(64,64,68, 0.6);
   border-radius: 14px;
   overflow: hidden;
   text-align: left;
   cursor: pointer;
   transition: border-color 0.25s, box-shadow 0.25s, background 0.25s, transform 0.25s;
-  box-shadow: 0 4px 20px rgba(1, 6, 12, 0.4);
+  box-shadow: 0 4px 20px rgba(9,9,10, 0.4);
   transform-style: preserve-3d;
   display: flex;
   flex-direction: column;
 }
 
 .cyber-miner-card:hover {
-  border-color: rgba(56, 189, 248, 0.6);
-  background: radial-gradient(ellipse at 50% 10%, rgba(20, 44, 68, 0.85) 0%, rgba(9, 20, 32, 0.95) 80%);
-  box-shadow: 0 8px 30px rgba(0, 114, 211, 0.22), 0 0 15px rgba(0, 229, 255, 0.12);
+  border-color: rgba(188,188,188, 0.6);
+  background: radial-gradient(ellipse at 50% 10%, rgba(43,43,46, 0.85) 0%, rgba(17,17,18, 0.95) 80%);
+  box-shadow: 0 8px 30px rgba(120,120,122, 0.22), 0 0 15px rgba(188,188,188, 0.12);
 }
 
 .cyber-miner-card.selected {
-  border-color: #00e5ff;
-  background: radial-gradient(ellipse at 50% 12%, rgba(22, 54, 84, 0.9) 0%, rgba(7, 18, 30, 0.96) 80%);
-  box-shadow: 0 0 0 1px #00e5ff, 0 8px 36px rgba(0, 229, 255, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  border-color: #bcbcbc;
+  background: radial-gradient(ellipse at 50% 12%, rgba(43,43,46, 0.9) 0%, rgba(17,17,18, 0.96) 80%);
+  box-shadow: 0 0 0 1px #bcbcbc, 0 8px 36px rgba(188,188,188, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 /* High-tech corner indicators on cards */
@@ -304,21 +304,21 @@
 .cyber-miner-card::before {
   top: 8px;
   left: 8px;
-  border-top: 1px solid rgba(56, 189, 248, 0.7);
-  border-left: 1px solid rgba(56, 189, 248, 0.7);
+  border-top: 1px solid rgba(188,188,188, 0.7);
+  border-left: 1px solid rgba(188,188,188, 0.7);
 }
 
 .cyber-miner-card::after {
   bottom: 8px;
   right: 8px;
-  border-bottom: 1px solid rgba(56, 189, 248, 0.7);
-  border-right: 1px solid rgba(56, 189, 248, 0.7);
+  border-bottom: 1px solid rgba(188,188,188, 0.7);
+  border-right: 1px solid rgba(188,188,188, 0.7);
 }
 
 .cyber-miner-card.selected::before,
 .cyber-miner-card.selected::after {
   opacity: 1;
-  border-color: #00e5ff;
+  border-color: #bcbcbc;
 }
 
 /* Card Header */
@@ -334,7 +334,7 @@
   font-family: var(--mono);
   font-size: 9.5px;
   letter-spacing: 0.8px;
-  color: #7296b3;
+  color: #adadaf;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -354,28 +354,28 @@
 }
 
 .cyber-status-pill.status-mining {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.4);
-  color: #10b981;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+  background: rgba(120,120,122, 0.12);
+  border: 1px solid rgba(120,120,122, 0.4);
+  color: #adadaf;
+  box-shadow: 0 0 10px rgba(120,120,122, 0.2);
 }
 
 .cyber-status-pill.status-ready {
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  color: #f59e0b;
+  background: rgba(188,188,188, 0.12);
+  border: 1px solid rgba(188,188,188, 0.4);
+  color: #adadaf;
 }
 
 .cyber-status-pill.status-paused {
-  background: rgba(125, 148, 170, 0.14);
-  border: 1px solid rgba(125, 148, 170, 0.42);
-  color: #a9c0d3;
+  background: rgba(188,188,188, 0.14);
+  border: 1px solid rgba(188,188,188, 0.42);
+  color: #c4c4c6;
 }
 
 .cyber-status-pill.status-expired {
-  background: rgba(100, 116, 139, 0.15);
-  border: 1px solid rgba(100, 116, 139, 0.3);
-  color: #94a3b8;
+  background: rgba(120,120,122, 0.15);
+  border: 1px solid rgba(120,120,122, 0.3);
+  color: #c4c4c6;
 }
 
 /* Card Visual Window */
@@ -408,7 +408,7 @@
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.3px;
-  color: #f1f7fc;
+  color: #ffffff;
   margin: 0;
   line-height: 1.25;
 }
@@ -419,19 +419,19 @@
   justify-content: space-between;
   font-family: var(--mono);
   font-size: 10px;
-  color: #7296b1;
+  color: #adadaf;
   margin-top: 3px;
 }
 
 .cyber-card-plan-meta svg {
-  color: #437194;
+  color: #adadaf;
 }
 
 /* Card Mini Fuel Progress Bar */
 .cyber-card-fuel-bar {
   width: 100%;
   height: 4px;
-  background: rgba(18, 38, 58, 0.8);
+  background: rgba(43,43,46, 0.8);
   border-radius: 2px;
   overflow: hidden;
   position: relative;
@@ -441,8 +441,8 @@
 .cyber-card-fuel-fill {
   height: 100%;
   border-radius: 2px;
-  background: linear-gradient(90deg, #0972d3 0%, #00e5ff 100%);
-  box-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
+  background: linear-gradient(90deg, #234cf2 0%, #bcbcbc 100%);
+  box-shadow: 0 0 8px rgba(188,188,188, 0.6);
   transition: width 0.4s ease;
 }
 
@@ -452,14 +452,14 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid rgba(28, 54, 78, 0.7);
+  border-top: 1px solid rgba(43,43,46, 0.7);
 }
 
 .cyber-card-metric-col span {
   display: block;
   font-family: var(--mono);
   font-size: 8.5px;
-  color: #6a8ea8;
+  color: #adadaf;
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
@@ -469,7 +469,7 @@
   font-family: var(--font);
   font-size: 13.5px;
   font-weight: 600;
-  color: #d8ecf8;
+  color: #ffffff;
   margin-top: 3px;
 }
 
@@ -481,8 +481,8 @@
   justify-content: center;
   text-align: center;
   padding: 48px 24px;
-  background: rgba(7, 18, 30, 0.7);
-  border: 1px dashed rgba(38, 70, 98, 0.6);
+  background: rgba(17,17,18, 0.7);
+  border: 1px dashed rgba(64,64,68, 0.6);
   border-radius: 14px;
   gap: 16px;
 }
@@ -491,23 +491,23 @@
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: rgba(0, 229, 255, 0.06);
-  border: 1px solid rgba(0, 229, 255, 0.2);
+  background: rgba(188,188,188, 0.06);
+  border: 1px solid rgba(188,188,188, 0.2);
   display: grid;
   place-items: center;
-  color: #00e5ff;
-  box-shadow: 0 0 24px rgba(0, 229, 255, 0.1);
+  color: #c4c4c6;
+  box-shadow: 0 0 24px rgba(188,188,188, 0.1);
 }
 
 .cyber-empty-panel h2 {
   font-size: 18px;
-  color: #e2edf8;
+  color: #ffffff;
   margin: 0;
 }
 
 .cyber-empty-panel p {
   font-size: 12px;
-  color: #799cb8;
+  color: #adadaf;
   max-width: 320px;
   margin: 0;
   line-height: 1.6;
@@ -519,10 +519,10 @@
 .cyber-master-dock {
   position: sticky;
   top: 24px;
-  background: radial-gradient(ellipse at 50% 15%, rgba(13, 38, 62, 0.95) 0%, rgba(5, 14, 24, 0.98) 75%);
-  border: 1px solid rgba(40, 78, 112, 0.65);
+  background: radial-gradient(ellipse at 50% 15%, rgba(43,43,46, 0.95) 0%, rgba(9,9,10, 0.98) 75%);
+  border: 1px solid rgba(64,64,68, 0.65);
   border-radius: 16px;
-  box-shadow: 0 12px 48px rgba(1, 5, 10, 0.6), 0 0 30px rgba(0, 114, 211, 0.12);
+  box-shadow: 0 12px 48px rgba(0,0,0, 0.6), 0 0 30px rgba(120,120,122, 0.12);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -534,7 +534,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 22px 24px 16px;
-  border-bottom: 1px solid rgba(28, 56, 82, 0.6);
+  border-bottom: 1px solid rgba(43,43,46, 0.6);
   gap: 14px;
 }
 
@@ -548,7 +548,7 @@
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 1.2px;
-  color: #00e5ff;
+  color: #c4c4c6;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -569,7 +569,7 @@
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.8px;
-  color: #6d90ab;
+  color: #adadaf;
 }
 
 /* Holographic 3D Stage */
@@ -597,15 +597,15 @@
 .quantum-hologram-stage::before {
   top: 14px;
   left: 18px;
-  border-top: 1px solid color-mix(in srgb, var(--miner-accent, #1386ff) 40%, transparent);
-  border-left: 1px solid color-mix(in srgb, var(--miner-accent, #1386ff) 40%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--miner-accent, #78787a) 40%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--miner-accent, #78787a) 40%, transparent);
 }
 
 .quantum-hologram-stage::after {
   top: 14px;
   right: 18px;
-  border-top: 1px solid color-mix(in srgb, var(--miner-accent, #1386ff) 40%, transparent);
-  border-right: 1px solid color-mix(in srgb, var(--miner-accent, #1386ff) 40%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--miner-accent, #78787a) 40%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--miner-accent, #78787a) 40%, transparent);
 }
 
 /* Stage Boot & Ignition Atmospheric Aura */
@@ -618,10 +618,6 @@
   filter: saturate(0.4) brightness(0.82);
 }
 
-.quantum-hologram-stage.is-paused .quantum-stage-floor {
-  opacity: 0.35;
-}
-
 .quantum-paused-flag {
   position: absolute;
   top: 16px;
@@ -632,20 +628,20 @@
   align-items: center;
   gap: 7px;
   padding: 5px 12px;
-  border: 1px solid rgba(125, 148, 170, 0.5);
+  border: 1px solid rgba(188,188,188, 0.5);
   border-radius: 20px;
-  background: rgba(12, 20, 28, 0.9);
+  background: rgba(17,17,18, 0.9);
   backdrop-filter: blur(8px);
   font-family: var(--mono);
   font-size: 8.5px;
   letter-spacing: 0.9px;
-  color: #b5cadb;
+  color: #e2e2e2;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .quantum-paused-flag > svg {
-  color: #8fa8bd;
+  color: #c4c4c6;
 }
 
 @media (max-width: 760px) {
@@ -657,112 +653,13 @@
   }
 }
 
-@keyframes stageBootThrob {
-  0% { filter: brightness(1); }
-  20% { filter: brightness(1.15) contrast(1.05); }
-  60% { filter: brightness(1.3) contrast(1.1); }
-  62% { filter: brightness(1.5) drop-shadow(0 0 25px color-mix(in srgb, var(--miner-accent, #1386ff) 40%, transparent)); }
-  75% { filter: brightness(1.2); }
-  100% { filter: brightness(1); }
-}
-
 /* Atmospheric Horizon Energy Ray behind miner */
-.quantum-stage-energy-ray {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--miner-accent, #1386ff) 40%, transparent) 30%, #ffffff 50%, color-mix(in srgb, var(--miner-accent, #1386ff) 40%, transparent) 70%, transparent 100%);
-  transform: translateY(-50%) scaleX(0);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 1;
-  transition: all 0.4s ease;
-}
-
-.quantum-hologram-stage.is-starting .quantum-stage-energy-ray {
-  opacity: 1;
-  animation: energyRaySweep 3.6s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes energyRaySweep {
-  0% { transform: translateY(-50%) scaleX(0); opacity: 0; }
-  15% { transform: translateY(-50%) scaleX(0.4); opacity: 0.6; }
-  60% { transform: translateY(-50%) scaleX(1); opacity: 0.9; box-shadow: 0 0 20px var(--miner-accent, #1386ff); }
-  65% { transform: translateY(-50%) scaleX(1.1); opacity: 1; box-shadow: 0 0 35px var(--miner-accent, #1386ff), 0 0 50px #ffffff; }
-  100% { transform: translateY(-50%) scaleX(0.8); opacity: 0; }
-}
 
 /* Ambient Radial Shockwave Ring */
-.quantum-stage-shockwave-ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  border: 2px solid var(--miner-accent, #1386ff);
-  transform: translate(-50%, -50%) scale(0.2);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.quantum-hologram-stage.is-starting .quantum-stage-shockwave-ring {
-  animation: stageShockwaveBlast 3.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes stageShockwaveBlast {
-  0%, 58% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
-  60% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.95; border-color: #ffffff; box-shadow: 0 0 30px var(--miner-accent, #1386ff); }
-  100% { transform: translate(-50%, -50%) scale(4.4); opacity: 0; border-color: var(--miner-accent, #1386ff); }
-}
 
 /* Cyber Floor Plane */
-.quantum-stage-floor {
-  position: absolute;
-  bottom: 12px;
-  left: 10%;
-  right: 10%;
-  height: 60px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--miner-accent, #1386ff) 15%, transparent) 0%, rgba(9, 114, 211, 0.05) 50%, transparent 75%);
-  filter: blur(8px);
-  pointer-events: none;
-}
 
 /* Orbital Track & Radial Progress */
-.quantum-orbit-ring {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.quantum-orbit-ring svg {
-  width: 255px;
-  height: 255px;
-  transform: rotate(-90deg);
-}
-
-.quantum-orbit-track {
-  fill: none;
-  stroke: rgba(22, 54, 84, 0.45);
-  stroke-width: 6;
-  stroke-dasharray: 4 6;
-}
-
-.quantum-orbit-active-path {
-  fill: none;
-  stroke: var(--miner-accent, #1386ff);
-  stroke-width: 6;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--miner-accent, #1386ff) 70%, transparent));
-  transition: stroke-dasharray 0.8s ease;
-}
 
 .quantum-hologram-stage > .visuals-miner {
   height: 100%;
@@ -780,13 +677,13 @@
   align-items: center;
   gap: 8px;
   padding: 5px 12px;
-  background: rgba(5, 14, 24, 0.88);
-  border: 1px solid rgba(38, 70, 98, 0.7);
+  background: rgba(9,9,10, 0.88);
+  border: 1px solid rgba(64,64,68, 0.7);
   border-radius: 20px;
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 1px;
-  color: #799cb8;
+  color: #adadaf;
   white-space: nowrap;
   backdrop-filter: blur(8px);
   z-index: 3;
@@ -801,9 +698,9 @@
   justify-content: center;
   gap: 36px;
   padding: 24px 28px;
-  background: radial-gradient(ellipse at 50% 50%, rgba(14, 38, 64, 0.5) 0%, rgba(5, 14, 24, 0.7) 100%);
-  border-top: 1px solid rgba(28, 56, 82, 0.6);
-  border-bottom: 1px solid rgba(28, 56, 82, 0.6);
+  background: radial-gradient(ellipse at 50% 50%, rgba(43,43,46, 0.5) 0%, rgba(9,9,10, 0.7) 100%);
+  border-top: 1px solid rgba(43,43,46, 0.6);
+  border-bottom: 1px solid rgba(43,43,46, 0.6);
 }
 
 /* Kinetic Reactor Button */
@@ -812,12 +709,12 @@
   width: 120px;
   height: 120px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, #2a3c4c 0%, #101922 60%, #060c12 100%);
-  border: 2px solid rgba(56, 189, 248, 0.35);
+  background: radial-gradient(circle at 35% 25%, #404044 0%, #111112 60%, #09090a 100%);
+  border: 2px solid rgba(188,188,188, 0.35);
   box-shadow:
-    0 0 0 6px #071018,
-    0 0 0 8px rgba(34, 62, 88, 0.8),
-    0 0 28px rgba(0, 114, 211, 0.25),
+    0 0 0 6px #09090a,
+    0 0 0 8px rgba(64,64,68, 0.8),
+    0 0 28px rgba(120,120,122, 0.25),
     inset 0 2px 10px rgba(255, 255, 255, 0.15);
   display: flex;
   flex-direction: column;
@@ -825,7 +722,7 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  color: #e2edf8;
+  color: #ffffff;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
   flex-shrink: 0;
@@ -841,69 +738,69 @@
 
 /* Ready to ignite state */
 .quantum-reactor-trigger.state-ready {
-  border-color: #f59e0b;
+  border-color: #bcbcbc;
   box-shadow:
-    0 0 0 6px #071018,
-    0 0 0 8px rgba(245, 158, 11, 0.4),
-    0 0 32px rgba(245, 158, 11, 0.3),
-    inset 0 2px 12px rgba(245, 158, 11, 0.2);
+    0 0 0 6px #09090a,
+    0 0 0 8px rgba(188,188,188, 0.4),
+    0 0 32px rgba(188,188,188, 0.3),
+    inset 0 2px 12px rgba(188,188,188, 0.2);
   animation: reactorPulseAmber 2.5s ease-in-out infinite;
 }
 
 .quantum-reactor-trigger.state-ready:hover {
   transform: scale(1.04);
-  border-color: #ffa500;
+  border-color: #bcbcbc;
   box-shadow:
-    0 0 0 6px #071018,
-    0 0 0 8px rgba(255, 165, 0, 0.7),
-    0 0 45px rgba(255, 165, 0, 0.5),
-    inset 0 2px 16px rgba(255, 165, 0, 0.3);
+    0 0 0 6px #09090a,
+    0 0 0 8px rgba(188,188,188, 0.7),
+    0 0 45px rgba(188,188,188, 0.5),
+    inset 0 2px 16px rgba(188,188,188, 0.3);
 }
 
 @keyframes reactorPulseAmber {
-  0%, 100% { box-shadow: 0 0 0 6px #071018, 0 0 0 8px rgba(245, 158, 11, 0.3), 0 0 25px rgba(245, 158, 11, 0.2); }
-  50% { box-shadow: 0 0 0 6px #071018, 0 0 0 8px rgba(245, 158, 11, 0.6), 0 0 40px rgba(245, 158, 11, 0.45); }
+  0%, 100% { box-shadow: 0 0 0 6px #09090a, 0 0 0 8px rgba(188,188,188, 0.3), 0 0 25px rgba(188,188,188, 0.2); }
+  50% { box-shadow: 0 0 0 6px #09090a, 0 0 0 8px rgba(188,188,188, 0.6), 0 0 40px rgba(188,188,188, 0.45); }
 }
 
 /* Active Mining State: the reactor pauses the confirmed cycle. */
 .quantum-reactor-trigger.state-mining {
-  border-color: var(--miner-accent, #1386ff);
+  border-color: var(--miner-accent, #234cf2);
   box-shadow:
-    0 0 0 6px #071018,
-    0 0 0 8px color-mix(in srgb, var(--miner-accent, #1386ff) 50%, transparent),
-    0 0 36px color-mix(in srgb, var(--miner-accent, #1386ff) 40%, transparent),
-    inset 0 2px 12px color-mix(in srgb, var(--miner-accent, #1386ff) 25%, transparent);
+    0 0 0 6px #09090a,
+    0 0 0 8px color-mix(in srgb, var(--miner-accent, #78787a) 50%, transparent),
+    0 0 36px color-mix(in srgb, var(--miner-accent, #78787a) 40%, transparent),
+    inset 0 2px 12px color-mix(in srgb, var(--miner-accent, #78787a) 25%, transparent);
   cursor: pointer;
 }
 
 .quantum-reactor-trigger.state-mining:hover {
   transform: scale(1.04);
   box-shadow:
-    0 0 0 6px #071018,
-    0 0 0 8px rgba(255, 165, 0, 0.45),
-    0 0 40px rgba(255, 165, 0, 0.35),
-    inset 0 2px 12px rgba(255, 165, 0, 0.2);
+    0 0 0 6px #09090a,
+    0 0 0 8px rgba(188,188,188, 0.45),
+    0 0 40px rgba(188,188,188, 0.35),
+    inset 0 2px 12px rgba(188,188,188, 0.2);
 }
 
 /* Paused State: the machine is off and waits for a new ignition. */
 .quantum-reactor-trigger.state-paused {
-  border-color: #7d94aa;
+  border-color: #bcbcbc;
   cursor: pointer;
   animation: reactorPauseBreath 3.4s ease-in-out infinite;
 }
 
 .quantum-reactor-trigger.state-paused:hover {
   transform: scale(1.04);
-  border-color: #b3c8d8;
+  border-color: #f3f3f3;
 }
 
 @keyframes reactorPauseBreath {
-  0%, 100% { box-shadow: 0 0 0 6px #071018, 0 0 0 8px rgba(125, 148, 170, 0.25), 0 0 22px rgba(125, 148, 170, 0.18); }
-  50% { box-shadow: 0 0 0 6px #071018, 0 0 0 8px rgba(125, 148, 170, 0.45), 0 0 30px rgba(125, 148, 170, 0.3); }
+  0%, 100% { box-shadow: 0 0 0 6px #09090a, 0 0 0 8px rgba(188,188,188, 0.25), 0 0 22px rgba(188,188,188, 0.18); }
+  50% { box-shadow: 0 0 0 6px #09090a, 0 0 0 8px rgba(188,188,188, 0.45), 0 0 30px rgba(188,188,188, 0.3); }
 }
 
 .quantum-reactor-trigger.state-starting {
-  border-color: var(--miner-accent, #1386ff);
+  border-color: var(--miner-accent, #234cf2);
   animation: reactorSpinScan 1.5s linear infinite;
 }
 
@@ -924,7 +821,7 @@
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.8px;
-  color: #799cb8;
+  color: #adadaf;
   text-transform: uppercase;
 }
 
@@ -933,14 +830,14 @@
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -1px;
-  color: #10b981;
-  text-shadow: 0 0 20px rgba(16, 185, 129, 0.35);
+  color: #adadaf;
+  text-shadow: 0 0 20px rgba(120,120,122, 0.35);
 }
 
 .quantum-yield-display span {
   font-family: var(--mono);
   font-size: 10px;
-  color: #6386a3;
+  color: #adadaf;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -974,7 +871,7 @@
   font-family: var(--mono);
   font-size: 8px;
   letter-spacing: 0.6px;
-  color: #6d90ab;
+  color: #adadaf;
 }
 
 /* --------------------------------------------------------------------------
@@ -984,22 +881,22 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   padding: 16px 24px;
-  border-top: 1px solid rgba(28, 56, 82, 0.5);
-  border-bottom: 1px solid rgba(28, 56, 82, 0.5);
+  border-top: 1px solid rgba(43,43,46, 0.5);
+  border-bottom: 1px solid rgba(43,43,46, 0.5);
   gap: 12px;
-  background: rgba(5, 14, 24, 0.5);
+  background: rgba(9,9,10, 0.5);
   text-align: center;
 }
 
 .quantum-production-row > div:not(:last-child) {
-  border-right: 1px solid rgba(28, 56, 82, 0.5);
+  border-right: 1px solid rgba(43,43,46, 0.5);
 }
 
 .quantum-production-row span {
   display: block;
   font-family: var(--mono);
   font-size: 9px;
-  color: #6a8ea8;
+  color: #adadaf;
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
@@ -1009,7 +906,7 @@
   font-family: var(--font);
   font-size: 16px;
   font-weight: 600;
-  color: #dceaf6;
+  color: #ffffff;
   margin-top: 4px;
 }
 
@@ -1024,7 +921,7 @@
   gap: 10px;
   padding: 16px 0;
   width: 100%;
-  color: #a4c4dc;
+  color: #c4c4c6;
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.6px;
@@ -1035,7 +932,7 @@
 }
 
 .quantum-drawer-toggle:hover {
-  color: var(--miner-accent, #1386ff);
+  color: var(--miner-accent, #adadaf);
 }
 
 .quantum-drawer-toggle svg:last-child {
@@ -1057,13 +954,13 @@
 
 .quantum-spec-item {
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(28, 56, 82, 0.4);
+  border-bottom: 1px solid rgba(43,43,46, 0.4);
 }
 
 .quantum-spec-item dt {
   font-family: var(--mono);
   font-size: 9px;
-  color: #6386a3;
+  color: #adadaf;
   letter-spacing: 0.6px;
   text-transform: uppercase;
 }
@@ -1071,7 +968,7 @@
 .quantum-spec-item dd {
   font-family: var(--mono);
   font-size: 11.5px;
-  color: #d8ebf8;
+  color: #ffffff;
   margin: 4px 0 0;
   word-break: break-all;
 }
@@ -1082,13 +979,13 @@
   align-items: flex-start;
   gap: 10px;
   padding: 14px 24px 20px;
-  color: #6386a3;
+  color: #adadaf;
   font-size: 10.5px;
   line-height: 1.6;
 }
 
 .quantum-hardware-note svg {
-  color: var(--miner-accent, #1386ff);
+  color: var(--miner-accent, #adadaf);
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -1109,11 +1006,11 @@
   width: 140px;
   height: 140px;
   border-radius: 50%;
-  border: 1px dashed color-mix(in srgb, var(--miner-accent, #1386ff) 30%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--miner-accent, #78787a) 30%, transparent);
   display: grid;
   place-items: center;
-  color: var(--miner-accent, #1386ff);
-  box-shadow: 0 0 30px color-mix(in srgb, var(--miner-accent, #1386ff) 8%, transparent);
+  color: var(--miner-accent, #adadaf);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--miner-accent, #78787a) 8%, transparent);
   animation: reticleSpin 20s linear infinite;
 }
 
@@ -1131,7 +1028,7 @@
 
 .quantum-placeholder-dock p {
   font-size: 12.5px;
-  color: #799cb8;
+  color: #adadaf;
   max-width: 280px;
   margin: 0;
   line-height: 1.6;
@@ -1248,18 +1145,18 @@
 
 .cyber-miner-card.selected { border-color: var(--miner-accent); box-shadow: 0 0 0 1px var(--miner-accent), 0 8px 28px color-mix(in srgb, var(--miner-accent) 12%, transparent); }
 .quantum-reactor-trigger.state-mining:disabled { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .miners-cyber-page *, .miners-cyber-page *::before, .miners-cyber-page *::after { animation: none !important; transition: none !important; } .quantum-stage-energy-ray, .quantum-stage-shockwave-ring { display: none; } }
+@media (prefers-reduced-motion: reduce) { .miners-cyber-page *, .miners-cyber-page *::before, .miners-cyber-page *::after { animation: none !important; transition: none !important; } }
 
 /* Refine the cockpit into a readable equipment console. */
 .fleet-hud-title-wrap h1 { font-family: var(--display); font-size: 46px; font-weight: 500; }
 .fleet-hud-title-wrap > .eyebrow { font-family: var(--font); font-size: 13px; letter-spacing: 0; }
-.telemetry-label { font-size: 10px; letter-spacing: .6px; color: #a2b9ca; }
+.telemetry-label { font-size: 10px; letter-spacing: .6px; color: #c4c4c6; }
 .telemetry-value { font-variant-numeric: tabular-nums; }
-.cyber-card-rig-id { font-size: 10px; color: #96b6ca; }
+.cyber-card-rig-id { font-size: 10px; color: #c4c4c6; }
 .cyber-status-pill { font-size: 9px; }
-.cyber-card-metric-col > span, .cyber-card-plan-meta { color: #9fb8ca; }
+.cyber-card-metric-col > span, .cyber-card-plan-meta { color: #c4c4c6; }
 .cyber-filter-tab { min-height: 44px; font-size: 12px; letter-spacing: 0; }
-.cyber-cta-btn { border-radius: 7px; box-shadow: 0 4px 18px #006ed122; }
+.cyber-cta-btn { border-radius: 7px; box-shadow: 0 4px 18px #78787a22; }
 .quantum-placeholder-reticle { animation: none; }
 .quantum-placeholder-dock .button { white-space: normal; }
 .quantum-reactor-trigger.state-ready, .quantum-reactor-trigger.state-paused { animation: none; }
@@ -1270,8 +1167,95 @@
   .cyber-filter-matrix { gap: 2px; }
   .cyber-filter-tab { padding-inline: 8px; font-size: 11px; }
 }
-.quantum-reactor-canvas-wrap { opacity: .55; }
 .quantum-hologram-stage.is-starting { animation: none; }
-.quantum-stage-energy-ray, .quantum-stage-shockwave-ring { display: none; }
 .quantum-paused-flag { font-size: 9px; white-space: normal; text-align: center; width: max-content; max-width: calc(100% - 30px); border-radius: 6px; }
-.quantum-reactor-trigger > small { color: #9fb6c6 !important; font-size: 9px !important; line-height: 1.4; }
+.quantum-reactor-trigger > small { color: #c4c4c6 !important; font-size: 9px !important; line-height: 1.4; }
+
+/* The primary actions stay distinct from the purely visual studio switch. */
+.miners-cyber-page::before,.cyber-miner-card::after,.cyber-miner-card::before { display:none }
+.miners-cyber-page .fleet-hud-title-wrap h1 { display:block; font-weight:650; letter-spacing:-.05em }
+.fleet-hud-title-wrap .fleet-hud-badge-tag { border:0; padding:0; background:none; color:var(--muted); text-shadow:none; box-shadow:none; font:10px var(--mono); letter-spacing:.12em }
+.miners-cyber-page .cyber-cta-btn,.miners-cyber-page .cyber-cta-btn:hover { background:var(--red); color:white; border:0; box-shadow:none; font-size:14px }
+.miners-cyber-page :is(.fleet-telemetry-ribbon,.cyber-master-dock,.cyber-filter-matrix,.cyber-miner-card) {
+  background:var(--panel); border-color:var(--line); box-shadow:none; border-radius:var(--radius)
+}
+.miners-cyber-page .telemetry-value { font-size:22px; font-weight:550 }
+.miners-cyber-page .telemetry-value small { font-size:10px; color:var(--muted) }
+.miners-cyber-page .cyber-filter-tab { color:var(--muted); border-color:transparent; font-family:var(--font); font-size:13px; gap:6px }
+.miners-cyber-page .cyber-filter-tab.active { background:#242426; color:white; border-color:#383838 }
+.miners-cyber-page .cyber-filter-tab small { background:none; font-size:11px; color:var(--muted); padding:0 }
+.miners-cyber-page .cyber-status-pill { color:#eee; border:1px solid #444; border-radius:4px; background:#191919; padding:5px 8px; font-size:10px }
+.miners-cyber-page .cyber-status-pill.status-mining { background:var(--blue); border-color:transparent; color:white }
+.cyber-status-pill .status-dot,.telemetry-indicator-pulse { background:white; animation:none; box-shadow:none }
+.miners-cyber-page .status-ready .status-dot { background:var(--red) }
+.miners-cyber-page .cyber-miner-card.selected { border:1px solid var(--blue) }
+.miners-cyber-page .cyber-miner-card:hover { border-color:#737373 }
+.miners-cyber-page .cyber-card-metric-col span { font-size:10px }
+.miners-cyber-page .cyber-card-metric-col strong { font-size:15px; color:white }
+.miners-cyber-page .cyber-card-fuel-fill { box-shadow:none }
+.miners-cyber-page .quantum-reactor-trigger:is(.state-ready,.state-paused,.state-mining,.state-starting) {
+  background:var(--red); color:white; border:0; border-radius:6px; min-height:65px; height:auto; width:auto;
+  padding:15px 24px; display:grid; grid-template-columns:auto 1fr; gap:3px 13px; box-shadow:none; animation:none;
+}
+.miners-cyber-page .quantum-reactor-trigger.state-mining { background:var(--blue) }
+.miners-cyber-page .quantum-reactor-trigger span { font:600 13px var(--font); letter-spacing:0; color:white }
+.miners-cyber-page .quantum-reactor-trigger>small { font:10px var(--font)!important; color:white!important; letter-spacing:0!important; text-transform:lowercase }
+.miners-cyber-page .quantum-reactor-trigger>svg { grid-column:1; grid-row:1/3; width:24px; height:24px }
+.miners-cyber-page .quantum-reactor-section { gap:16px; flex-wrap:wrap }
+.miners-cyber-page .quantum-yield-display :is(strong,span),.miners-cyber-page .quantum-cipher-tag { color:white }
+.miners-cyber-page .quantum-yield-display strong { font-size:24px }
+.miners-cyber-page .quantum-cipher-tag { background:#080808ce; border-color:var(--line) }
+.miners-cyber-page .quantum-placeholder-reticle { color:white; background:#191919; border:1px solid #343434; border-radius:8px }
+.miners-cyber-page .quantum-telemetry-gauges .gauge-content strong { color:white }
+.miners-cyber-page .quantum-telemetry-gauges .gauge-content small { font-size:9px }
+@media(max-width:600px) {
+  .miners-cyber-page .cyber-filter-tab { font-size:11px; padding-inline:5px; gap:3px }
+  .miners-cyber-page .fleet-hud-title-wrap h1 { font-size:32px }
+  .miners-cyber-page .quantum-reactor-trigger:is(.state-ready,.state-paused,.state-mining,.state-starting) { padding:11px 13px; gap:4px 9px }
+  .miners-cyber-page .quantum-reactor-section { justify-content:space-evenly }
+  .miners-cyber-page .telemetry-value { font-size:18px }
+  .miners-cyber-page .telemetry-value small { font-size:9px }
+}
+
+
+.miners-cyber-page .cyber-card-top { padding:14px 13px 0; gap:6px }
+.miners-cyber-page .cyber-card-top .cyber-status-pill { white-space:nowrap; font-size:9px }
+.miners-cyber-page .cyber-card-top .cyber-card-rig-id { font-size:10px; letter-spacing:0 }
+.miners-cyber-page .cyber-card-body { padding:12px 13px }
+.miners-cyber-page .cyber-card-metric-col span { font-family:var(--font); font-size:11px; letter-spacing:0; text-transform:none }
+
+
+/* Activation mode, ceiling and automatic retention (scope sections 07 and 08) */
+.quantum-mode-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 24px;
+  border-bottom: 1px solid rgba(43, 43, 46, 0.5);
+  background: rgba(9, 9, 10, 0.35);
+}
+
+.quantum-mode-panel > div { min-width: 0; }
+
+.quantum-mode-copy {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 52ch;
+}
+
+.quantum-mode-panel .button { flex-shrink: 0; white-space: nowrap; }
+
+.quantum-mode-dialog { display: grid; gap: 12px; }
+.quantum-mode-dialog p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text); }
+.quantum-mode-dialog-note { color: var(--muted); font-size: 12.5px !important; }
+.quantum-mode-dialog-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
+
+@media (max-width: 720px) {
+  .quantum-mode-panel { flex-direction: column; align-items: stretch; }
+  .quantum-mode-panel .button { width: 100%; }
+  .quantum-mode-dialog-actions { flex-direction: column-reverse; }
+  .quantum-mode-dialog-actions .button { width: 100%; }
+}

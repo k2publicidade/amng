@@ -1,0 +1,27 @@
+<!DOCTYPE html><script type="module">
+// Geometry of every enclosure as GLB, for scripts/studio/plates.py
+import * as T from 'three';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import {buildMachine} from '/src/components/studio/machine.ts';
+window.glb=async id=>{
+  const m=buildMachine(id), out=new T.Scene();
+  m.update({active:false,power:0,rocker:1,expand:0,elapsed:0,dt:0,since:-1,length:4.6,motion:false});
+  m.root.updateMatrixWorld(true);
+  const skip=new Set(['seam','falloff','redWash','pocket','air','reflect','shutter','smear','streak','glare','']);
+  let n=0;
+  m.root.traverse(o=>{
+    if(!o.isMesh)return;
+    for(let q=o;q;q=q.parent)if(q===m.floor)return;
+    let name=o.material.name||(o.material.map?'ports':'');
+    if(skip.has(name)||!o.visible)return;
+    for(let q=o;q;q=q.parent)if(q===m.rocker)name='rocker-'+name;
+    const put=mx=>{const g=o.geometry.clone();g.deleteAttribute('seed');const c=new T.Mesh(g,new T.MeshStandardMaterial({name,map:o.material.map||null,transparent:!!o.material.map}));c.applyMatrix4(mx);c.name=name+'_'+(n++);out.add(c)};
+    if(o.isInstancedMesh){const a=new T.Matrix4();for(let i=0;i<o.count;i++){o.getMatrixAt(i,a);put(a.premultiply(o.matrixWorld))}}
+    else put(o.matrixWorld);
+  });
+  const buffer=await new GLTFExporter().parseAsync(out,{binary:true,maxTextureSize:2048});
+  let s='';const b=new Uint8Array(buffer);for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));
+  return {data:btoa(s),count:n,floor:m.floor.position.y,rocker:m.rocker.getWorldPosition(new T.Vector3()).toArray(),spec:m.spec};
+};
+window.ready=true;
+</script>

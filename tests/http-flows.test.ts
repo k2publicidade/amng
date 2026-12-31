@@ -87,7 +87,7 @@ test('HTTP acceptance with isolated sessions and a disposable database', async t
     const password = 'Test-only-password-2026';
     await t.test('new real accounts have no money, cannot escalate role or bypass financial gates', async () => {
       await real.bootstrap();
-      const registered = await real.request<BootstrapData>('/auth/register', 'POST', { name: 'HTTP Acceptance', email, password, termsAccepted: true });
+      const registered = await real.request<BootstrapData>('/auth/register', 'POST', { name: 'HTTP Acceptance', email, phone: '(11) 98888-7777', password, termsAccepted: true });
       assert.equal(registered.response.status, 201);
       assert.equal(registered.body.user?.role, 'MEMBER');
       assert.equal(registered.body.miners.length, 0);
@@ -95,14 +95,18 @@ test('HTTP acceptance with isolated sessions and a disposable database', async t
       for (const secret of ['password_hash', 'mfa_secret', 'sessionSecret', 'twoPpApiKey']) assert.ok(!JSON.stringify(registered.body).includes(secret));
       assert.equal((await real.request('/admin/overview')).response.status, 403);
       assert.equal((await real.request('/profile', 'PATCH', { name: 'HTTP Acceptance', role: 'ADMIN' })).response.status, 422);
+      // Real money never comes from the simulator and no operation can spend a balance that does not exist.
+      const deposit = await real.request('/wallets/deposits', 'POST', { amountCents: 1000, idempotencyKey: 'real-deposit-01' });
+      assert.equal(deposit.response.status, 409);
+      assert.equal(deposit.body.code, 'INTEGRATION_REQUIRED');
       for (const [path, payload] of [
-        ['/wallets/deposits', { amountCents: 1000, idempotencyKey: 'real-deposit-01' }],
         ['/wallets/withdrawals', { wallet: 'earnings', amountCents: 1000, idempotencyKey: 'real-withdraw-01' }],
         ['/orders', { planId: 'sc', idempotencyKey: 'real-purchase-01' }],
+        ['/market/positions', { amountCents: 2500, idempotencyKey: 'real-market-01' }],
       ] as const) {
         const result = await real.request(path, 'POST', payload);
         assert.equal(result.response.status, 409);
-        assert.ok(['RULE_PENDING', 'INTEGRATION_REQUIRED'].includes(result.body.code));
+        assert.equal(result.body.code, 'INSUFFICIENT_BALANCE');
       }
       assert.ok((await real.bootstrap()).wallets.every(w => w.balanceCents === 0));
       const webhook = await real.request('/payments/2pp/webhook', 'POST', { status: 'CONFIRMED', amountCents: 1000 });
@@ -165,7 +169,7 @@ test('existing review alias permits same-origin authentication but not business 
     }
     const email = 'temporary-review@example.invalid', password = 'Testing-alias-2026!';
     const primary = await session('americanmining.site');
-    const registration = await send(base + '/api/auth/register', { method: 'POST', headers: { ...primary, Origin: canonical }, body: JSON.stringify({ name: 'Review Test', email, password, termsAccepted: true }) });
+    const registration = await send(base + '/api/auth/register', { method: 'POST', headers: { ...primary, Origin: canonical }, body: JSON.stringify({ name: 'Review Test', email, phone: '(11) 97777-6666', password, termsAccepted: true }) });
     assert.equal(registration.status, 201);
     const review = await session('amng-virid.vercel.app');
     const attempt = (path:string, origin:string, extra = {}) => send(base + '/api' + path, { method:'POST', headers:{ ...review, Origin:origin, ...extra }, body: JSON.stringify({ email, password }) });

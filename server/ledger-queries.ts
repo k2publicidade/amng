@@ -134,10 +134,11 @@ function decimalCents(value: number) {
   const absolute = amount < 0n ? -amount : amount;
   return `${amount < 0n ? '-' : ''}${absolute / 100n}.${String(absolute % 100n).padStart(2, '0')}`;
 }
-const walletLabels = { deposit: 'Depósitos', earnings: 'Rendimentos', affiliate: 'Afiliados' };
+const walletLabels: Record<string, string> = { deposit: 'Compras', rescued: 'Resgatado', earnings: 'Rendimentos', affiliate: 'Bonificação' };
+const walletLabel = (id: string) => walletLabels[id] ?? id;
 const csvHeader = ['ID lançamento', 'Data UTC', 'Carteira', 'Tipo', 'Descrição', 'Valor USD', 'Valor centavos', 'Moeda saldo', 'Estado atual', 'Estado original', 'Produto', 'Referência', 'Diário', 'Chave de negócio', 'Demonstração', 'Contrato próprio', 'Plano', 'Moeda minerada', 'Base contratada centavos', 'Taxa contratada bps', 'Versão plano', 'Versão termos', 'Cálculo contratado', 'Pagamento', 'Estado pagamento', 'Bruto pagamento centavos', 'Taxa pagamento centavos', 'Líquido pagamento centavos', 'Equipamento contratado'];
 function csvEntry(entry: WalletStatementEntry) {
-  const values = [entry.id, entry.createdAt, walletLabels[entry.wallet], entry.kind, entry.description,
+  const values = [entry.id, entry.createdAt, walletLabel(entry.wallet), entry.kind, entry.description,
     decimalCents(entry.amountCents), String(entry.amountCents), entry.currency, entry.status, entry.storedStatus,
     entry.product, entry.reference, entry.journalId, entry.businessKey, entry.isDemo ? 'Sim' : 'Não',
     entry.contract?.id ?? '', entry.contract?.name ?? '', entry.contract?.coin ?? '',

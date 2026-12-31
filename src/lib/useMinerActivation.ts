@@ -3,6 +3,7 @@ import { useReducedMotion } from 'motion/react';
 import type { BootstrapData, Miner } from '../../shared/types';
 import type { PortalProps } from './portal';
 import { ApiError, post } from './api';
+import { confirmedBootDuration } from '../components/studio/catalog';
 
 export type CycleCommand = 'activate' | 'pause' | 'resume';
 
@@ -15,6 +16,7 @@ export type CycleCommand = 'activate' | 'pause' | 'resume';
 export function useMinerActivation({ refresh, notify }: Pick<PortalProps, 'refresh' | 'notify'>) {
   const reducedMotion = useReducedMotion();
   const [requestingId, setRequestingId] = useState<string | null>(null);
+  const [requestingMode, setRequestingMode] = useState(false);
   const [startingId, setStartingId] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [action, setAction] = useState<CycleCommand | null>(null);
@@ -40,7 +42,7 @@ export function useMinerActivation({ refresh, notify }: Pick<PortalProps, 'refre
     timers.current.push(setTimeout(() => {
       setStartingId(null);
       busy.current = false;
-    }, reducedMotion ? 160 : 3600));
+    }, reducedMotion ? 160 : confirmedBootDuration));
     notify(message);
   };
 
@@ -82,6 +84,28 @@ export function useMinerActivation({ refresh, notify }: Pick<PortalProps, 'refre
   const activate = (miner?: Miner) => command(miner, 'activate', item => item.status === 'READY', 'Ativação confirmada. Seu ciclo de 24h está em andamento.');
   const pause = (miner?: Miner) => command(miner, 'pause', item => item.status === 'MINING', 'Ciclo pausado. A máquina foi desligada e o tempo restante ficou congelado.');
   const resume = (miner?: Miner) => command(miner, 'resume', item => item.status === 'PAUSED', 'Máquina religada. O ciclo retomou com o tempo que restava.');
+  /** Switching only affects the next cycle; a running cycle keeps the mode it started with. */
+  const changeMode = async (miner: Miner | undefined, mode: 'MANUAL' | 'AUTO') => {
+    if (!miner || busy.current) return;
+    busy.current = true;
+    setRequestingMode(true);
+    const attemptKey = `${miner.id}:mode:${mode}`;
+    const key = attempts.current.get(attemptKey) ?? crypto.randomUUID();
+    attempts.current.set(attemptKey, key);
+    try {
+      const confirmed = await post<BootstrapData>('/miners/' + miner.id + '/mode', { mode, idempotencyKey: key });
+      await refresh(confirmed);
+      attempts.current.delete(attemptKey);
+      if (!mounted.current) return;
+      setRequestingMode(false);
+      if (mode === 'AUTO') ignite(miner.id, 'Acionamento automático ativado. Os ciclos seguintes iniciam sozinhos, com retenção de 20% da mineração.');
+      else notify('Acionamento automático desativado. O ciclo atual termina e o próximo depende do seu clique.');
+    } catch (error) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) attempts.current.delete(attemptKey);
+      if (mounted.current) { setRequestingMode(false); notify((error as Error).message, 'error'); }
+      busy.current = false;
+    }
+  };
 
-  return { activate, pause, resume, requestingId, startingId, step, action, busy: Boolean(requestingId || startingId) };
+  return { activate, pause, resume, changeMode, requestingId, requestingMode, startingId, step, action, busy: Boolean(requestingId || startingId || requestingMode) };
 }

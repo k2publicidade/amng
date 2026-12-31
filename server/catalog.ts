@@ -13,16 +13,16 @@ export const PLANS: Plan[] = [
 ];
 
 export const RULES: ProductRule[] = [
-  { id: 'cloud-purchases', label: 'Contratação Cloud', status: 'PENDING', enabled: false, description: 'Preços e prazo de 130 dias documentados. Termos, capacidade, limites, devolução do principal e cancelamento aguardam aprovação.', source: 'Escopo AMNG, p. 2; plano mestre §7C' },
-  { id: 'mining-income', label: 'Mining Income', status: 'PENDING', enabled: false, description: 'Base, arredondamento, ativação, conversão e origem operacional pendentes. ALPH documentado em 0,86%; exemplo de 0,90% exige reconciliação.', source: 'Escopo AMNG, p. 2–5; plano mestre §7D' },
-  { id: 'profit-sharing', label: 'Profit Sharing', status: 'PENDING', enabled: false, description: 'Faixa documentada: 0,90%–1,10%. Base, participação, funding e evidência de resultados ainda não definidos.', source: 'Escopo AMNG, p. 2 e 6' },
-  { id: 'deposits', label: 'Depósitos', status: 'PENDING', enabled: false, description: 'Provedor, moeda, rede, confirmações, identidade, limites e conciliação pendentes.', source: 'Plano mestre §7E e §11' },
-  { id: 'withdrawals', label: 'Saques', status: 'PENDING', enabled: false, description: 'Mínimos, taxas, janela, origem permitida, KYC, processamento e estorno pendentes.', source: 'Plano mestre §7E e §11' },
-  { id: 'conversions', label: 'Conversões', status: 'PENDING', enabled: false, description: 'Fonte da cotação, moeda minerada, custos, base e destino da conversão pendentes.', source: 'Escopo AMNG, p. 4; plano mestre §7E' },
-  { id: 'market', label: 'Hashrate Market', status: 'PENDING', enabled: false, description: 'Mínimo US$ 25 e taxa 0,40% documentados. Base, composição, funding, capacidade e retirada pendentes.', source: 'Escopo AMNG, p. 5; plano mestre §7F' },
-  { id: 'cycles', label: 'Planos de ciclo', status: 'PENDING', enabled: false, description: 'Taxas a definir. Calendário, fuso, estoque, elegibilidade e liquidação não aprovados.', source: 'Escopo AMNG, p. 5' },
-  { id: 'affiliate', label: 'Comissões de afiliados', status: 'PENDING', enabled: false, description: 'N7 da primeira compra, base, elegibilidade, compressão, crédito e estorno pendentes.', source: 'Escopo AMNG, p. 5; plano mestre §7G' },
-  { id: 'career', label: 'Carreira Pulso + Potência', status: 'PENDING', enabled: false, description: 'Pesos, estágios, salários, bônus, caixa de 5% e fuso de fechamento são propostas. Nenhuma folha real autorizada.', source: 'Proposta de carreira AMNG, p. 1–10' },
+  { id: 'cloud-purchases', label: 'Contratação Cloud', status: 'CONFIRMED', enabled: true, description: 'Contrato de 130 dias corridos, taxa preservada no contrato e rendimento calculado sobre o valor nominal do plano.', source: 'Escopo 29/12/2026, seções 04, 05 e 12' },
+  { id: 'mining-income', label: 'Produção de mineração', status: 'CONFIRMED', enabled: true, description: 'Cada ciclo manual tem 24 horas. O acionamento automático retém 20% da mineração do ciclo. O crédito ocorre ao completar o ciclo.', source: 'Escopo 29/12/2026, seções 07 e 08' },
+  { id: 'profit-sharing', label: 'Profit Sharing', status: 'CONFIRMED', enabled: true, description: 'Participação adicional entre 0,90% e 1,10% por ciclo acionado, com a taxa do início do ciclo preservada e sem retenção de 20%.', source: 'Escopo 29/12/2026, seções 09 e 10' },
+  { id: 'deposits', label: 'Depósitos', status: 'CONFIRMED', enabled: true, description: 'O depósito entra pela cobrança Pix em reais ou USDT BEP20, com conversão pela cotação registrada.', source: 'Escopo 29/12/2026, seção 04A' },
+  { id: 'withdrawals', label: 'Saques', status: 'CONFIRMED', enabled: true, description: 'Mínimo de US$ 4 por carteira, taxa de 10% e liquidação em Pix ou USDT BEP20.', source: 'Escopo 29/12/2026, seções 14 e 14A' },
+  { id: 'conversions', label: 'Conversão entre carteiras', status: 'NOT_APPLICABLE', enabled: false, description: 'Não há transferência entre carteiras. Rendimentos e bonificações são sacáveis e não compram diretamente.', source: 'Escopo 29/12/2026, seções 11 e 27' },
+  { id: 'market', label: 'Hashrate Market', status: 'CONFIRMED', enabled: true, description: 'Entrada mínima de US$ 25, rendimento de 0,40% por ciclo de 24 horas e teto de 200% em rendimentos próprios.', source: 'Escopo 29/12/2026, seções 15 a 17' },
+  { id: 'cycles', label: 'Ciclos especiais', status: 'PENDING', enabled: false, description: 'Durações, preços e taxas dos ciclos especiais seguem em avaliação. A contratação permanece desativada.', source: 'Escopo 29/12/2026, seção 18' },
+  { id: 'affiliate', label: 'Comissões de rede', status: 'CONFIRMED', enabled: true, description: 'Tabela de 21% na primeira compra elegível e 11% nas seguintes, em até sete níveis e sem compressão.', source: 'Escopo 29/12/2026, seção 13' },
+  { id: 'career', label: 'Carreira Pulso + Potência', status: 'CONFIRMED', enabled: true, description: 'Pulso, Potência, etapas, salários e bônus conforme a base preservada, com orçamento de 5% das compras elegíveis.', source: 'Escopo 29/12/2026, seções 19 a 21' },
 ];
 
 export const CYCLES: CycleOffer[] = [
@@ -39,7 +39,7 @@ export const INTEGRATIONS: Integration[] = [
   { id: 'quotes', name: 'Binance · Spot USDT', category: 'MARKET', status: 'NOT_CONFIGURED', description: 'Cotações públicas em USDT via REST/WebSocket, com indisponibilidade explícita para pares ausentes ou dados vencidos.', updatedAt: null },
   { id: 'hosting', name: 'AMNG Host', category: 'ECOSYSTEM', status: 'NOT_CONFIGURED', description: 'Inventário, localização, SLA e consumo ainda não definidos.', updatedAt: null },
   { id: 'os', name: 'AMNG OS', category: 'ECOSYSTEM', status: 'NOT_CONFIGURED', description: 'Comandos de hardware aguardam integração e permissões.', updatedAt: null },
-  { id: 'equipment', name: 'Equipment Market', category: 'ECOSYSTEM', status: 'NOT_CONFIGURED', description: 'Estoque, entrega, garantia e catálogo comercial não configurados.', updatedAt: null },
+  { id: 'equipment', name: 'Equipment Market', category: 'ECOSYSTEM', status: 'NOT_CONFIGURED', description: 'Inventário, entrega, garantia e catálogo comercial não configurados.', updatedAt: null },
 ];
 export const STAGES: CareerData['stages'] = [
   { name: 'IGNITION', pulse: 45, power: 20, salaryCents: 2000 },
@@ -48,7 +48,16 @@ export const STAGES: CareerData['stages'] = [
   { name: 'GRID', pulse: 75, power: 180, salaryCents: 10000 },
   { name: 'GENESIS', pulse: 85, power: 300, salaryCents: 22000 },
 ];
-export const COMMISSIONS = [800, 400, 300, 200, 200, 100, null].map((firstBps, index) => ({ level: index + 1, firstBps, recurringBps: [400, 200, 100, 100, 100, 100, 100][index] }));
+/** Seven levels: 8/4/3/2/2/1/1 (21%) on the first eligible purchase and 4/2/1/1/1/1/1 (11%)
+ * on the following ones. The table belongs to the account, not to the product. */
+export const FIRST_COMMISSION_BPS = [800, 400, 300, 200, 200, 100, 100];
+export const RECURRING_COMMISSION_BPS = [400, 200, 100, 100, 100, 100, 100];
+export const COMMISSIONS = FIRST_COMMISSION_BPS.map((firstBps, index) => ({ level: index + 1, firstBps, recurringBps: RECURRING_COMMISSION_BPS[index] }));
+
+/** Real deposits always come from an authenticated provider charge; the simulated deposit is
+ * a private demonstration resource. Both are visible as rules in the administrative panel. */
+export const ruleForScope = (rule: ProductRule, scope: string): ProductRule =>
+  scope === 'real' && rule.id === 'deposits' ? { ...rule, status: 'PENDING', enabled: false } : rule;
 
 export async function seedCatalog(tx: Executor, scope = 'real') {
   for (const p of PLANS) {
@@ -56,8 +65,13 @@ export async function seedCatalog(tx: Executor, scope = 'real') {
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(scope,id) DO NOTHING`,
       [scope,p.id,p.name,p.coin,p.algorithm,p.machine,p.priceCents,p.durationDays,p.rateBps,p.powerWeight,p.color,p.image,p.status]);
   }
-  for (const r of RULES) {
+  for (const base of RULES) {
+    const r = ruleForScope(base, scope);
     await tx.run(`INSERT INTO product_rules(scope,id,label,status,description,source,enabled) VALUES(?,?,?,?,?,?,?) ON CONFLICT(scope,id) DO NOTHING`,
-      [scope,r.id,r.label,r.status,r.description,r.source,0]);
+      [scope,r.id,r.label,r.status,r.description,r.source,r.enabled ? 1 : 0]);
+    // Publications made before this revision kept the old wording. Rows already edited by an
+    // administrator (version greater than one) are never rewritten.
+    await tx.run(`UPDATE product_rules SET status=?,description=?,source=?,enabled=? WHERE scope=? AND id=? AND version=1 AND enabled=0 AND status<>?`,
+      [r.status,r.description,r.source,r.enabled ? 1 : 0,scope,r.id,r.status]);
   }
 }

@@ -198,7 +198,7 @@ test('HTTP quote, PIX instruction, signed callback and ledger work with isolated
   }
   try {
     await request('/bootstrap');
-    await request('/auth/register','POST',{name:'PIX fixture',email:'pix@example.invalid',password:'Fixture-password-2026',termsAccepted:true});
+    await request('/auth/register','POST',{name:'PIX fixture',email:'pix@example.invalid',phone:'(11) 96666-5555',password:'Fixture-password-2026',termsAccepted:true});
     const quote=(await request<PaymentQuote>('/payments/quotes','POST',{type:'DEPOSIT',amountCents:1000})).result;
     const result=await request<PaymentDetails>('/payments','POST',{quoteId:quote.id,idempotencyKey:'http-pix-deposit',customerDocument:document});
     assert.equal(result.response.status,201);assert.equal(result.result.status,'PENDING');
@@ -208,7 +208,7 @@ test('HTTP quote, PIX instruction, signed callback and ledger work with isolated
     const send=()=>fetch(origin+'/api/payments/2pp/webhook',{method:'POST',headers:{'Content-Type':'application/json',...notification.headers},body:notification.raw});
     assert.equal((await send()).status,200);assert.equal((await send()).status,200);
     const data=(await request<BootstrapData>('/bootstrap')).result;assert.equal(data.wallets.find(w=>w.id==='deposit')?.availableCents,960);
-    assert.equal(data.rules.find(r=>r.id==='cloud-purchases')?.enabled,false);
+    assert.equal(data.rules.find(r=>r.id==='cloud-purchases')?.enabled,true);
     assert.ok(!JSON.stringify(data).includes('fixture-api-secret'));assert.ok(!JSON.stringify(data).includes(document));
     const noSession=await fetch(origin+'/api/payments');assert.equal(noSession.status,401);
   } finally {server.close();await once(server,'close');await runtime.close();}

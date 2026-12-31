@@ -6,16 +6,20 @@ import { balance, DAY, iso } from '../server/domain.ts';
 import type { Row } from '../server/database.ts';
 import { contract, cycles, database, demoUser } from './helpers.ts';
 
-test('first-purchase commission retains N7 pending, recompra handles all seven levels and no compression',async t=>{
+test('first eligible purchase pays 21% across seven levels, recompra pays 11% and nothing is compressed',async t=>{
   const db=await database();t.after(()=>db.close());let buyer!:Row;let firstContract!:Row;
   await db.transaction(async tx=>{
     let previous=await demoUser(tx);const scope=String(previous.scope);await contract(tx,previous,'sc');
     for(let index=0;index<7;index++){previous=await demoUser(tx,scope,previous);if(index<6)await contract(tx,previous,'sc');}
     buyer=previous;firstContract=await contract(tx,buyer,'sc');
-    const results=await distributeDemoCommissions(tx,buyer,firstContract,Date.UTC(2026,0,2));assert.equal(results.length,7);assert.equal(results[6].status,'PENDING_RATE');assert.equal(results[6].amountCents,null);
+    const results=await distributeDemoCommissions(tx,buyer,firstContract,Date.UTC(2026,0,2));
+    assert.equal(results.length,7);assert.deepEqual(results.map(level=>level.amountCents),[200,100,75,50,50,25,25]);
+    assert.equal(results.reduce((sum,level)=>sum+(level.amountCents??0),0),525);
     const repeat=await distributeDemoCommissions(tx,buyer,firstContract,Date.UTC(2026,0,2));assert.deepEqual(repeat,results);
     assert.equal((await tx.get('SELECT COUNT(*) AS count FROM affiliate_commissions WHERE contract_id=?',[String(firstContract.id)]))?.count,7);
-    const second=await contract(tx,buyer,'sc',Date.UTC(2026,0,3));const recurring=await distributeDemoCommissions(tx,buyer,second,Date.UTC(2026,0,3));assert.equal(recurring[6].amountCents,25);assert.equal(recurring[6].status,'CONFIRMED');
+    const second=await contract(tx,buyer,'sc',Date.UTC(2026,0,3));const recurring=await distributeDemoCommissions(tx,buyer,second,Date.UTC(2026,0,3));
+    assert.equal(recurring[6].amountCents,25);assert.equal(recurring[6].status,'CONFIRMED');
+    assert.equal(recurring.reduce((sum,level)=>sum+(level.amountCents??0),0),275);
   });
 });
 test('commission reversal appends compensation and never erases the source event',async t=>{
